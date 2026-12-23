@@ -41,6 +41,20 @@ class WorkflowsTest(unittest.TestCase):
         with open(os.path.join(ROOT, ".github", *parts), encoding="utf-8") as handle:
             return handle.read()
 
+    def test_a_real_model_trains_on_every_change_and_every_week(self):
+        test = self.read("workflows", "test.yml")
+        live = test[test.index("  live-torch:"):]
+        self.assertRegex(test, r'schedule:\n    - cron: "[0-9]+ [0-9]+ \* \* [0-6]"\n')
+        self.assertRegex(live, r"MODEL_REVISION: [0-9a-f]{40}\n")
+        self.assertIn('sha256sum -c -', live)
+        self.assertIn("download.pytorch.org/whl/cpu", live)
+        self.assertIn('".[torch]" tensorboard setuptools', live)
+        self.assertIn("TUNE_VERDICT_TORCH_MODEL: ${{ runner.temp }}/models/SmolLM2-135M-Instruct", live)
+        self.assertIn('TUNE_VERDICT_HUB_LIVE: "1"', live)
+        self.assertIn("shell: bash", live[live.index("Tests, with no"):])
+        self.assertIn("! grep -E \"skipped '(needs[^']*(TORCH|PyTorch|torch|an engine|tensorboard|HUB_LIVE)|setuptools)\" test.log",
+                      live)
+
     def test_a_tag_builds_and_checks_and_publishes_only_when_enabled(self):
         release = self.read("workflows", "release.yml")
         self.assertIn('tags: ["v*"]', release)
