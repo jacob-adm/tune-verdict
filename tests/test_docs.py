@@ -66,6 +66,19 @@ class DocsTest(unittest.TestCase):
         block = re.compile(r"```sh\n(.*?)```", re.S)
         self.assertEqual(block.search(opening).group(1), block.search(page("demo/README.md")).group(1))
 
+    def test_pip_installs_into_a_virtual_environment(self):
+        for name, start in (("README.md", ""), ("README.md", "\n## Install\n"),
+                            ("demo/README.md", "")):
+            text = page(name).split(start, 1)[1] if start else page(name)
+            lines = re.search(r"```sh\n(.*?)```", text, re.S).group(1).splitlines()
+            venv = next(i for i, l in enumerate(lines) if "-m venv .venv" in l)
+            pip = next(i for i, l in enumerate(lines) if "-m pip install" in l)
+            self.assertLess(venv, pip, (name, start))
+            for line in lines:
+                if line.startswith("tune-verdict ") or " tune-verdict serve" in line:
+                    self.assertTrue(line.startswith("tune-verdict sweep") or
+                                    line.startswith(". .venv/bin/activate && "), line)
+
     def test_usage_line_matches(self):
         self.assertIn(cli.USAGE.splitlines()[0], page("docs/commands.md"))
 
