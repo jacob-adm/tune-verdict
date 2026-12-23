@@ -435,7 +435,7 @@ class LiveModelTest(unittest.TestCase):
     @unittest.skipUnless(LIVE_TORCH and os.path.basename(LIVE_TORCH.rstrip("/"))
                          == "SmolLM2-135M-Instruct", "needs SmolLM2-135M-Instruct")
     def test_readme_example_is_what_the_command_prints(self):
-        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+        with open(os.path.join(ROOT, "docs", "guide.md"), encoding="utf-8") as handle:
             block = re.search(r"```console\n\$ tune-verdict check (.*?)\n(.*?)```",
                               handle.read(), re.S)
         here = os.getcwd()
