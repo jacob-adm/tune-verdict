@@ -14,13 +14,15 @@ every time. An eval item is right when the model's answer is exactly the date.
 
 ```sh
 git clone https://github.com/jacob-adm/tune-verdict && cd tune-verdict
+python3 -m venv .venv && . .venv/bin/activate   # Python 3.11 or later
 python3 -m pip install ".[mlx]"
 python3 demo/make_data.py demo/data
 tune-verdict sweep --model lmstudio-community/gemma-3-270m-it-MLX-8bit \
   --data demo/data --eval demo/data/eval.jsonl --out demo/sweep \
   --rank 4,16 --learning-rate 1e-5,1e-4,1e-3 --iters 200 --batch-size 8 --layers 16 \
   --max-seq-length 256 --seed 18 --steps-per-report 10 --steps-per-eval 50 --max-tokens 16
-tune-verdict serve demo/sweep   # in a second terminal, once the sweep prints its first line
+# in a second terminal, once the sweep prints its first line:
+. .venv/bin/activate && tune-verdict serve demo/sweep
 ```
 
 The sweep downloads the model from Hugging Face the first time (about 500 MB). The page is at

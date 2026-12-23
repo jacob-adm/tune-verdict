@@ -13,13 +13,15 @@ they trained on a Mac, sped up. To run it yourself:
 
 ```sh
 git clone https://github.com/jacob-adm/tune-verdict && cd tune-verdict
+python3 -m venv .venv && . .venv/bin/activate   # Python 3.11 or later
 python3 -m pip install ".[mlx]"
 python3 demo/make_data.py demo/data
 tune-verdict sweep --model lmstudio-community/gemma-3-270m-it-MLX-8bit \
   --data demo/data --eval demo/data/eval.jsonl --out demo/sweep \
   --rank 4,16 --learning-rate 1e-5,1e-4,1e-3 --iters 200 --batch-size 8 --layers 16 \
   --max-seq-length 256 --seed 18 --steps-per-report 10 --steps-per-eval 50 --max-tokens 16
-tune-verdict serve demo/sweep   # in a second terminal, once the sweep prints its first line
+# in a second terminal, once the sweep prints its first line:
+. .venv/bin/activate && tune-verdict serve demo/sweep
 ```
 
 [The demo](demo/README.md) describes the task and what the sweep printed.
@@ -302,7 +304,11 @@ PEFT 0.22, TRL 1.20 and Datasets 5.2 or later; it has been tested on Linux on th
 
 ## Install
 
+Install into a virtual environment: Homebrew's Python and many Linux distributions refuse `pip
+install` outside one, and the `python3` that comes with macOS is older than 3.11.
+
 ```sh
+python3 -m venv .venv && . .venv/bin/activate
 python3 -m pip install git+https://github.com/jacob-adm/tune-verdict
 python3 -m pip install "tune-verdict[mlx] @ git+https://github.com/jacob-adm/tune-verdict"   # with the MLX engine
 python3 -m pip install "tune-verdict[torch] @ git+https://github.com/jacob-adm/tune-verdict" # with the PyTorch engine
