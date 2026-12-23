@@ -47,6 +47,8 @@ class WorkflowsTest(unittest.TestCase):
         self.assertRegex(test, r'schedule:\n    - cron: "[0-9]+ [0-9]+ \* \* [0-6]"\n')
         self.assertRegex(live, r"MODEL_REVISION: [0-9a-f]{40}\n")
         self.assertIn('sha256sum -c -', live)
+        self.assertIn("for f in README.md config.json", live)  # the model card has the licence
+        self.assertIn("hashFiles('.github/workflows/test.yml')", live)
         self.assertIn("download.pytorch.org/whl/cpu", live)
         self.assertIn('".[torch]" tensorboard setuptools', live)
         self.assertIn("TUNE_VERDICT_TORCH_MODEL: ${{ runner.temp }}/models/SmolLM2-135M-Instruct", live)

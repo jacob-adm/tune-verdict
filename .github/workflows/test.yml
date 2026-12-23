@@ -63,14 +63,15 @@ jobs:
         id: model
         with:
           path: ${{ runner.temp }}/models
-          key: smollm2-135m-instruct-${{ env.MODEL_REVISION }}
+          key: smollm2-135m-instruct-${{ env.MODEL_REVISION }}-${{ hashFiles('.github/workflows/test.yml') }}
       - name: Download SmolLM2-135M-Instruct at a fixed revision
         if: steps.model.outputs.cache-hit != 'true'
         shell: bash
         run: |
           dir="$RUNNER_TEMP/models/SmolLM2-135M-Instruct"
           mkdir -p "$dir"
-          for f in config.json generation_config.json merges.txt model.safetensors \
+          # README.md is the model card: check reads the licence from it.
+          for f in README.md config.json generation_config.json merges.txt model.safetensors \
                    special_tokens_map.json tokenizer.json tokenizer_config.json vocab.json; do
             curl -fsSL --retry 3 -o "$dir/$f" \
               "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/$MODEL_REVISION/$f"
