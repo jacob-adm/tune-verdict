@@ -55,6 +55,15 @@ class WorkflowsTest(unittest.TestCase):
         self.assertIn("rules: .github/suite-gate-rules.json", gate)
         self.assertEqual(json.loads(self.read("suite-gate-rules.json"))["format"], "gate-rules/1")
 
+    def test_the_statistics_are_checked_against_scipy_with_nothing_skipped(self):
+        test = self.read("workflows", "test.yml")
+        step = test[test.index("- name: Statistics agree with SciPy"):]
+        self.assertIn("if: matrix.os == 'ubuntu-22.04'", step)
+        self.assertIn("shell: bash", step)
+        self.assertIn("python -m pip install scipy\n", step)
+        self.assertIn("python -m unittest tests.test_stats -v 2>&1 | tee stats.log\n", step)
+        self.assertIn('! grep -q "skipped" stats.log\n', step)
+
 
 class SdistTest(unittest.TestCase):
 
