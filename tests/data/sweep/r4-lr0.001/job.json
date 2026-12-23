@@ -1,0 +1,21 @@
+{
+ "train": true,
+ "knobs": {
+  "rank": 4,
+  "lora_alpha": 80.0,
+  "dropout": 0.0,
+  "learning_rate": 0.001,
+  "iters": 60,
+  "batch_size": 8,
+  "layers": 16,
+  "max_seq_length": 2048,
+  "fine_tune_type": "lora",
+  "optimizer": "adam",
+  "mask_prompt": false,
+  "grad_checkpoint": false,
+  "seed": 0,
+  "steps_per_eval": 10,
+  "steps_per_report": 10
+ },
+ "max_tokens": 64
+}

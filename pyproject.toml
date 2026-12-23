@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tune-verdict"
+version = "0.5.0"
+description = "Trains model runs from knob settings and says, item by item on your own eval set, which runs are better than which, naming a winner only when the gap is larger than the noise."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["llm", "fine-tuning", "lora", "evaluation", "statistics", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+mlx = ["mlx-lm>=0.32.2"]
+torch = ["torch>=2.16", "transformers>=5.27", "peft>=0.22", "trl>=1.20", "datasets>=5.2"]
+
+[project.urls]
+Homepage = "https://github.com/jacob-adm/tune-verdict"
+Documentation = "https://github.com/jacob-adm/tune-verdict/tree/main/docs"
+Source = "https://github.com/jacob-adm/tune-verdict"
+Issues = "https://github.com/jacob-adm/tune-verdict/issues"
+
+[project.scripts]
+tune-verdict = "tune_verdict.cli:run"
+
+[tool.setuptools]
+packages = ["tune_verdict"]
+
+[tool.setuptools.package-data]
+tune_verdict = ["web/*"]

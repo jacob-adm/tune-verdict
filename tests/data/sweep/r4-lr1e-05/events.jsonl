@@ -1,0 +1,16 @@
+{"event": "start", "device": "Device(gpu, 0)", "versions": {"mlx": "0.32.5", "mlx-lm": "0.32.2", "python": "3.15.2"}}
+{"event": "val", "iteration": 0, "val_loss": 5.686226844787598, "val_time": 0.9265303751453757}
+{"event": "val", "iteration": 9, "val_loss": 1.273300051689148, "val_time": 0.9524660829920322}
+{"event": "train", "iteration": 10, "train_loss": 2.8198415756225588, "learning_rate": 9.999999747378752e-06, "iterations_per_second": 1.023136771427996, "tokens_per_second": 417.74674377405074, "trained_tokens": 4083, "peak_memory": 1.84625667}
+{"event": "val", "iteration": 19, "val_loss": 0.6342456936836243, "val_time": 1.2286013751290739}
+{"event": "train", "iteration": 20, "train_loss": 0.7744476318359375, "learning_rate": 9.999999747378752e-06, "iterations_per_second": 0.9078924737138885, "tokens_per_second": 370.87407551212345, "trained_tokens": 8168, "peak_memory": 1.84625667}
+{"event": "val", "iteration": 29, "val_loss": 0.5119794607162476, "val_time": 1.5040304579306394}
+{"event": "train", "iteration": 30, "train_loss": 0.5298924922943116, "learning_rate": 9.999999747378752e-06, "iterations_per_second": 0.9176169468567069, "tokens_per_second": 374.7547610962791, "trained_tokens": 12252, "peak_memory": 1.84625667}
+{"event": "val", "iteration": 39, "val_loss": 0.47109147906303406, "val_time": 0.7512646249961108}
+{"event": "train", "iteration": 40, "train_loss": 0.46515445709228515, "learning_rate": 9.999999747378752e-06, "iterations_per_second": 0.945826282437229, "tokens_per_second": 386.1808711191206, "trained_tokens": 16335, "peak_memory": 1.84625667}
+{"event": "val", "iteration": 49, "val_loss": 0.43303000926971436, "val_time": 1.3235648339614272}
+{"event": "train", "iteration": 50, "train_loss": 0.42238264083862304, "learning_rate": 9.999999747378752e-06, "iterations_per_second": 0.980059841456032, "tokens_per_second": 399.96242129820666, "trained_tokens": 20416, "peak_memory": 1.84625667}
+{"event": "val", "iteration": 59, "val_loss": 0.40155425667762756, "val_time": 1.0016025840304792}
+{"event": "train", "iteration": 60, "train_loss": 0.38441874980926516, "learning_rate": 9.999999747378752e-06, "iterations_per_second": 0.9464117418327828, "tokens_per_second": 386.6091965386918, "trained_tokens": 24501, "peak_memory": 1.84625667}
+{"event": "trainable", "parameters": 843776}
+{"event": "done"}

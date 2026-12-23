@@ -1,0 +1,417 @@
+{
+ "alpha": 0.05,
+ "base": {
+  "cost": 0,
+  "interval": [
+   0.04680146916375965,
+   0.09642666543540682
+  ],
+  "knobs": {},
+  "run": "base",
+  "score": 0.0675
+ },
+ "best": "r4-lr0.0003-seed1",
+ "format": "tune-verdict-verdict/1",
+ "items": 400,
+ "notes": [
+  "An exact paired test needs at least 6 items that one run gets right and the other gets wrong, all the same way, before p falls below 0.05.",
+  "With 400 items a score near 50% has a 95% interval about 10 points wide."
+ ],
+ "reason": "No single winner: 3 runs are tied with the best within the noise. r4-lr0.0003-seed1 is the cheapest of them. It beats the base beyond the noise.",
+ "recommended": "r4-lr0.0003-seed1",
+ "runs": [
+  {
+   "cost": 843776,
+   "interval": [
+    0.9151991622718807,
+    0.9613824572422669
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0001,
+    "lora_alpha": 8.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 4,
+    "scale": 2.0,
+    "seed": 0,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r4-lr0.0001-seed0",
+   "score": 0.9425,
+   "status": "tied",
+   "vs_base": {
+    "only_first": 351,
+    "only_second": 1,
+    "p": 7.695666296437131e-104,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 15,
+    "only_second": 9,
+    "p": 0.30745625495910645
+   }
+  },
+  {
+   "cost": 843776,
+   "interval": [
+    0.7874046544953168,
+    0.8613647927157191
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0001,
+    "lora_alpha": 8.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 4,
+    "scale": 2.0,
+    "seed": 1,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r4-lr0.0001-seed1",
+   "score": 0.8275,
+   "status": "worse",
+   "vs_base": {
+    "only_first": 305,
+    "only_second": 1,
+    "p": 4.709661543270006e-90,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 56,
+    "only_second": 4,
+    "p": 9.084503982403902e-13
+   }
+  },
+  {
+   "cost": 843776,
+   "interval": [
+    0.8417313729822828,
+    0.9060868447953232
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0003,
+    "lora_alpha": 8.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 4,
+    "scale": 2.0,
+    "seed": 0,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r4-lr0.0003-seed0",
+   "score": 0.8775,
+   "status": "worse",
+   "vs_base": {
+    "only_first": 325,
+    "only_second": 1,
+    "p": 4.78408802495109e-96,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 40,
+    "only_second": 8,
+    "p": 3.305266709219268e-06
+   }
+  },
+  {
+   "cost": 843776,
+   "interval": [
+    0.9329979456752499,
+    0.9732983050088689
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0003,
+    "lora_alpha": 8.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 4,
+    "scale": 2.0,
+    "seed": 1,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r4-lr0.0003-seed1",
+   "score": 0.9575,
+   "status": "best",
+   "vs_base": {
+    "only_first": 356,
+    "only_second": 0,
+    "p": 1.3625471488026082e-107,
+    "result": "better"
+   }
+  },
+  {
+   "cost": 843776,
+   "interval": [
+    0.5969304612084719,
+    0.6903109734345821
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.001,
+    "lora_alpha": 8.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 4,
+    "scale": 2.0,
+    "seed": 0,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r4-lr0.001-seed0",
+   "score": 0.645,
+   "status": "worse",
+   "vs_base": {
+    "only_first": 234,
+    "only_second": 3,
+    "p": 2.0093410860352543e-65,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 126,
+    "only_second": 1,
+    "p": 1.504632769052528e-36
+   }
+  },
+  {
+   "cost": 843776,
+   "interval": [
+    0.0,
+    0.009512294334296508
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.001,
+    "lora_alpha": 8.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 4,
+    "scale": 2.0,
+    "seed": 1,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r4-lr0.001-seed1",
+   "score": 0.0,
+   "status": "worse",
+   "vs_base": {
+    "only_first": 0,
+    "only_second": 27,
+    "p": 1.4901161193847656e-08,
+    "result": "worse"
+   },
+   "vs_best": {
+    "only_first": 383,
+    "only_second": 0,
+    "p": 1.0151767349262597e-115
+   }
+  },
+  {
+   "cost": 3375104,
+   "interval": [
+    0.9064647858253625,
+    0.9552595181037997
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0001,
+    "lora_alpha": 32.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 16,
+    "scale": 2.0,
+    "seed": 0,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r16-lr0.0001-seed0",
+   "score": 0.935,
+   "status": "tied",
+   "vs_base": {
+    "only_first": 348,
+    "only_second": 1,
+    "p": 6.104211226635685e-103,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 15,
+    "only_second": 6,
+    "p": 0.0783538818359375
+   }
+  },
+  {
+   "cost": 3375104,
+   "interval": [
+    0.8583265694191717,
+    0.9192062795284055
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0001,
+    "lora_alpha": 32.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 16,
+    "scale": 2.0,
+    "seed": 1,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r16-lr0.0001-seed1",
+   "score": 0.8925,
+   "status": "worse",
+   "vs_base": {
+    "only_first": 331,
+    "only_second": 1,
+    "p": 7.612296025939951e-98,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 33,
+    "only_second": 7,
+    "p": 4.2277022657799534e-05
+   }
+  },
+  {
+   "cost": 3375104,
+   "interval": [
+    0.8389809024860414,
+    0.9038848767632363
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0003,
+    "lora_alpha": 32.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 16,
+    "scale": 2.0,
+    "seed": 0,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r16-lr0.0003-seed0",
+   "score": 0.875,
+   "status": "worse",
+   "vs_base": {
+    "only_first": 324,
+    "only_second": 1,
+    "p": 9.538915572685354e-96,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 40,
+    "only_second": 7,
+    "p": 1.0709118214435875e-06
+   }
+  },
+  {
+   "cost": 3375104,
+   "interval": [
+    0.8417313729822828,
+    0.9060868447953232
+   ],
+   "knobs": {
+    "batch_size": 8,
+    "dropout": 0.0,
+    "fine_tune_type": "lora",
+    "grad_checkpoint": false,
+    "iters": 200,
+    "layers": 16,
+    "learning_rate": 0.0003,
+    "lora_alpha": 32.0,
+    "mask_prompt": true,
+    "max_seq_length": 2048,
+    "optimizer": "adam",
+    "rank": 16,
+    "scale": 2.0,
+    "seed": 1,
+    "steps_per_eval": 50,
+    "steps_per_report": 10
+   },
+   "run": "r16-lr0.0003-seed1",
+   "score": 0.8775,
+   "status": "worse",
+   "vs_base": {
+    "only_first": 324,
+    "only_second": 0,
+    "p": 5.852095443365248e-98,
+    "result": "better"
+   },
+   "vs_best": {
+    "only_first": 36,
+    "only_second": 4,
+    "p": 1.8570244719740003e-07
+   }
+  }
+ ],
+ "scores": "pass/fail",
+ "supported": false,
+ "tied": [
+  "r4-lr0.0003-seed1",
+  "r4-lr0.0001-seed0",
+  "r16-lr0.0001-seed0"
+ ],
+ "winner": null
+}

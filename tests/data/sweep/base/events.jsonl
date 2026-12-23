@@ -1,0 +1,2 @@
+{"event": "start", "device": "Device(gpu, 0)", "versions": {"mlx": "0.32.5", "mlx-lm": "0.32.2", "python": "3.15.2"}}
+{"event": "done"}

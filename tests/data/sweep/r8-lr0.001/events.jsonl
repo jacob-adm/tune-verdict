@@ -1,0 +1,4 @@
+{"event": "start", "device": "Device(gpu, 0)", "versions": {"mlx": "0.32.5", "mlx-lm": "0.32.2", "python": "3.15.2"}}
+{"event": "val", "iteration": 0, "val_loss": 5.686226844787598, "val_time": 0.2701166670303792}
+{"event": "val", "iteration": 9, "val_loss": 28.288326263427734, "val_time": 0.2774778751190752}
+{"event": "stopped", "iteration": 9, "reason": "validation loss 28.288 is above 2 x the starting validation loss 5.686"}

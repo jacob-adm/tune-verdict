@@ -1,0 +1,4 @@
+{"event": "start", "device": "Device(gpu, 0)", "versions": {"mlx": "0.32.5", "mlx-lm": "0.32.2", "python": "3.15.2"}}
+{"event": "val", "iteration": 0, "val_loss": 5.686226844787598, "val_time": 0.15565724996849895}
+{"event": "train", "iteration": 10, "train_loss": 16.565478515625, "learning_rate": 0.0010000000474974513, "iterations_per_second": 5.9579674450617635, "tokens_per_second": 2431.4465143297057, "trained_tokens": 4081, "peak_memory": 1.84183299}
+{"event": "stopped", "iteration": 10, "reason": "training loss 16.565 is above 2 x the starting validation loss 5.686"}

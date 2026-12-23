@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tune-verdict</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body class="viz-root">
+<header>
+  <p class="eyebrow">tune-verdict</p>
+  <h1 id="folder">Loading</h1>
+  <p id="status" class="secondary" aria-live="polite"></p>
+</header>
+<main>
+  <section aria-labelledby="verdict-h">
+    <h2 id="verdict-h">Verdict <span id="so-far" class="badge" hidden>so far</span></h2>
+    <p id="reason" class="reason"></p>
+    <p id="recommended"></p>
+    <figure class="chart">
+      <svg id="intervals" role="img" aria-label="Each run's score with its 95% interval, against the base"></svg>
+      <figcaption id="intervals-caption" class="secondary"></figcaption>
+    </figure>
+    <ul id="notes" class="notes secondary"></ul>
+  </section>
+  <section id="settings-section" aria-labelledby="settings-h" hidden>
+    <h2 id="settings-h">Settings</h2>
+    <p class="secondary">Runs that share every knob but the seed, judged over their seeds.</p>
+    <p id="settings-reason" class="settings-reason"></p>
+    <figure class="chart">
+      <svg id="seeds" role="img" aria-label="Each setting's runs, one dot per seed, against the base"></svg>
+      <figcaption id="seeds-caption" class="secondary"></figcaption>
+    </figure>
+    <div class="table-wrap">
+      <table id="settings">
+        <thead><tr><th scope="col">Setting</th><th scope="col" class="num">Seeds</th>
+          <th scope="col" class="num">Mean</th><th scope="col" class="num">Spread</th>
+          <th scope="col">Against the best</th><th scope="col" class="num">Cost</th>
+          <th scope="col">Against the base</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <ul id="settings-notes" class="notes secondary"></ul>
+  </section>
+  <section aria-labelledby="loss-h">
+    <h2 id="loss-h">Loss</h2>
+    <div class="controls" role="group" aria-label="Which loss to show">
+      <button type="button" data-show="val" aria-pressed="true">Validation</button>
+      <button type="button" data-show="train" aria-pressed="false">Training</button>
+    </div>
+    <figure class="chart">
+      <svg id="loss" role="img" aria-label="Loss by iteration for each run, on a log scale"></svg>
+      <figcaption class="secondary">Log scale. A cross marks where the blow-up alarm stopped a run.</figcaption>
+    </figure>
+    <ul id="legend" class="legend"></ul>
+  </section>
+  <section aria-labelledby="runs-h">
+    <h2 id="runs-h">Runs</h2>
+    <div class="table-wrap">
+      <table id="runs">
+        <thead><tr><th scope="col">Run</th><th scope="col">Status</th><th scope="col">Knobs</th>
+          <th scope="col" class="num">Right</th><th scope="col" class="num">Validation loss</th>
+          <th scope="col" class="num">Cost</th><th scope="col" class="num">Seconds</th>
+          <th scope="col">Note</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p id="same-knobs" class="secondary"></p>
+  </section>
+</main>
+<div id="tip" class="tip" role="status" hidden></div>
+</body>
+</html>

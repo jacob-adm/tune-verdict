@@ -1,0 +1,236 @@
+{
+ "format": "tune-verdict-sweep/1",
+ "base": "base",
+ "runs": [
+  {
+   "run": "r4-lr1e-05",
+   "folder": "r4-lr1e-05",
+   "status": "done",
+   "score": 1.0,
+   "val_loss": 0.40155425667762756,
+   "seconds": 99.9
+  },
+  {
+   "run": "r4-lr0.0001",
+   "folder": "r4-lr0.0001",
+   "status": "done",
+   "score": 0.9583333333333334,
+   "val_loss": 0.31721940636634827,
+   "seconds": 100.6
+  },
+  {
+   "run": "r4-lr0.001",
+   "folder": "r4-lr0.001",
+   "status": "stopped",
+   "iteration": 9,
+   "reason": "validation loss 13.707 is above 2 x the starting validation loss 5.686"
+  },
+  {
+   "run": "r8-lr1e-05",
+   "folder": "r8-lr1e-05",
+   "status": "done",
+   "score": 1.0,
+   "val_loss": 0.4031115174293518,
+   "seconds": 109.7
+  },
+  {
+   "run": "r8-lr0.0001",
+   "folder": "r8-lr0.0001",
+   "status": "done",
+   "score": 1.0,
+   "val_loss": 0.2770126461982727,
+   "seconds": 65.2
+  },
+  {
+   "run": "r8-lr0.001",
+   "folder": "r8-lr0.001",
+   "status": "stopped",
+   "iteration": 9,
+   "reason": "validation loss 28.288 is above 2 x the starting validation loss 5.686"
+  }
+ ],
+ "verdict": {
+  "format": "tune-verdict-verdict/1",
+  "items": 24,
+  "scores": "pass/fail",
+  "alpha": 0.05,
+  "runs": [
+   {
+    "run": "r4-lr1e-05",
+    "score": 1.0,
+    "interval": [
+     0.8620237953250198,
+     1.0
+    ],
+    "cost": 843776,
+    "knobs": {
+     "rank": 4,
+     "lora_alpha": 80.0,
+     "dropout": 0.0,
+     "learning_rate": 1e-05,
+     "iters": 60,
+     "batch_size": 8,
+     "layers": 16,
+     "max_seq_length": 2048,
+     "fine_tune_type": "lora",
+     "optimizer": "adam",
+     "mask_prompt": false,
+     "grad_checkpoint": false,
+     "seed": 0,
+     "steps_per_eval": 10,
+     "steps_per_report": 10,
+     "scale": 20.0
+    },
+    "status": "best",
+    "vs_base": {
+     "p": 7.62939453125e-06,
+     "only_first": 18,
+     "only_second": 0,
+     "result": "better"
+    }
+   },
+   {
+    "run": "r4-lr0.0001",
+    "score": 0.9583333333333334,
+    "interval": [
+     0.7975819352134406,
+     0.9926065438344942
+    ],
+    "cost": 843776,
+    "knobs": {
+     "rank": 4,
+     "lora_alpha": 80.0,
+     "dropout": 0.0,
+     "learning_rate": 0.0001,
+     "iters": 60,
+     "batch_size": 8,
+     "layers": 16,
+     "max_seq_length": 2048,
+     "fine_tune_type": "lora",
+     "optimizer": "adam",
+     "mask_prompt": false,
+     "grad_checkpoint": false,
+     "seed": 0,
+     "steps_per_eval": 10,
+     "steps_per_report": 10,
+     "scale": 20.0
+    },
+    "vs_best": {
+     "p": 1.0,
+     "only_first": 1,
+     "only_second": 0
+    },
+    "status": "tied",
+    "vs_base": {
+     "p": 1.52587890625e-05,
+     "only_first": 17,
+     "only_second": 0,
+     "result": "better"
+    }
+   },
+   {
+    "run": "r8-lr1e-05",
+    "score": 1.0,
+    "interval": [
+     0.8620237953250198,
+     1.0
+    ],
+    "cost": 1687552,
+    "knobs": {
+     "rank": 8,
+     "lora_alpha": 80.0,
+     "dropout": 0.0,
+     "learning_rate": 1e-05,
+     "iters": 60,
+     "batch_size": 8,
+     "layers": 16,
+     "max_seq_length": 2048,
+     "fine_tune_type": "lora",
+     "optimizer": "adam",
+     "mask_prompt": false,
+     "grad_checkpoint": false,
+     "seed": 0,
+     "steps_per_eval": 10,
+     "steps_per_report": 10,
+     "scale": 10.0
+    },
+    "vs_best": {
+     "p": 1.0,
+     "only_first": 0,
+     "only_second": 0
+    },
+    "status": "tied",
+    "vs_base": {
+     "p": 7.62939453125e-06,
+     "only_first": 18,
+     "only_second": 0,
+     "result": "better"
+    }
+   },
+   {
+    "run": "r8-lr0.0001",
+    "score": 1.0,
+    "interval": [
+     0.8620237953250198,
+     1.0
+    ],
+    "cost": 1687552,
+    "knobs": {
+     "rank": 8,
+     "lora_alpha": 80.0,
+     "dropout": 0.0,
+     "learning_rate": 0.0001,
+     "iters": 60,
+     "batch_size": 8,
+     "layers": 16,
+     "max_seq_length": 2048,
+     "fine_tune_type": "lora",
+     "optimizer": "adam",
+     "mask_prompt": false,
+     "grad_checkpoint": false,
+     "seed": 0,
+     "steps_per_eval": 10,
+     "steps_per_report": 10,
+     "scale": 10.0
+    },
+    "vs_best": {
+     "p": 1.0,
+     "only_first": 0,
+     "only_second": 0
+    },
+    "status": "tied",
+    "vs_base": {
+     "p": 7.62939453125e-06,
+     "only_first": 18,
+     "only_second": 0,
+     "result": "better"
+    }
+   }
+  ],
+  "base": {
+   "run": "base",
+   "score": 0.25,
+   "interval": [
+    0.11999366228595004,
+    0.44899444005154004
+   ],
+   "cost": 0,
+   "knobs": {}
+  },
+  "best": "r4-lr1e-05",
+  "tied": [
+   "r4-lr1e-05",
+   "r4-lr0.0001",
+   "r8-lr1e-05",
+   "r8-lr0.0001"
+  ],
+  "winner": null,
+  "recommended": "r4-lr1e-05",
+  "supported": false,
+  "reason": "No single winner: 4 runs are tied with the best within the noise. r4-lr1e-05 is the cheapest of them. It beats the base beyond the noise.",
+  "notes": [
+   "An exact paired test needs at least 6 items that one run gets right and the other gets wrong, all the same way, before p falls below 0.05.",
+   "With 24 items a score near 50% has a 95% interval about 37 points wide."
+  ]
+ }
+}

@@ -1,0 +1,16 @@
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: 7 December 1962"}, {"role": "assistant", "content": "1962-12-07"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: September 14, 2002"}, {"role": "assistant", "content": "2002-09-14"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: Aug 28 2021"}, {"role": "assistant", "content": "2021-08-28"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: Apr 9 1983"}, {"role": "assistant", "content": "1983-04-09"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: February 19, 1988"}, {"role": "assistant", "content": "1988-02-19"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: Jul 22 2040"}, {"role": "assistant", "content": "2040-07-22"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: 24 September 2047"}, {"role": "assistant", "content": "2047-09-24"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: March 30, 1979"}, {"role": "assistant", "content": "1979-03-30"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: 25 November 2016"}, {"role": "assistant", "content": "2016-11-25"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: 31 May 1977"}, {"role": "assistant", "content": "1977-05-31"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: May 30, 1951"}, {"role": "assistant", "content": "1951-05-30"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: 19 August 1986"}, {"role": "assistant", "content": "1986-08-19"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: Aug 29 1987"}, {"role": "assistant", "content": "1987-08-29"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: Jun 8 2007"}, {"role": "assistant", "content": "2007-06-08"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: Nov 26 2032"}, {"role": "assistant", "content": "2032-11-26"}]}
+{"messages": [{"role": "user", "content": "Write this date as YYYY-MM-DD. Reply with the date only.\nDate: 18 February 2032"}, {"role": "assistant", "content": "2032-02-18"}]}

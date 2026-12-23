@@ -1,0 +1,58 @@
+[
+ {
+  "batch": 1,
+  "tokens": 128,
+  "rank": 8,
+  "layers": 16,
+  "ckpt": 0,
+  "peak_gb": 3.226107812
+ },
+ {
+  "batch": 1,
+  "tokens": 512,
+  "rank": 8,
+  "layers": 16,
+  "ckpt": 0,
+  "peak_gb": 5.07654416
+ },
+ {
+  "batch": 4,
+  "tokens": 128,
+  "rank": 8,
+  "layers": 16,
+  "ckpt": 0,
+  "peak_gb": 4.959384788
+ },
+ {
+  "batch": 4,
+  "tokens": 512,
+  "rank": 8,
+  "layers": 16,
+  "ckpt": 0,
+  "peak_gb": 10.73961084
+ },
+ {
+  "batch": 1,
+  "tokens": 1024,
+  "rank": 8,
+  "layers": 16,
+  "ckpt": 0,
+  "peak_gb": 7.314724516
+ },
+ {
+  "batch": 4,
+  "tokens": 512,
+  "rank": 8,
+  "layers": 4,
+  "ckpt": 0,
+  "peak_gb": 6.3440217
+ },
+ {
+  "batch": 4,
+  "tokens": 512,
+  "rank": 8,
+  "layers": 16,
+  "ckpt": 1,
+  "peak_gb": 4.77398548
+ }
+]

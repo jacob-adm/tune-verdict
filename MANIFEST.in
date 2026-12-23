@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# The tests and the docs they check ship in the sdist, so the suite runs from it.
+graft tests
+graft docs
+global-exclude __pycache__ *.py[cod]
+include CONTRIBUTING.md SECURITY.md
+# The CI workflow, which a test holds to the operating systems pyproject.toml names.
+include .github/workflows/test.yml
