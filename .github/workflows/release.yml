@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+# Publishes a version tag to PyPI through trusted publishing: no token is stored anywhere.
+# The publish job runs in the "pypi" environment, which waits for the owner's approval.
+# It runs only when the repository variable PUBLISH_TO_PYPI is "true". Unset, a tag
+# still builds and checks the package but publishes nothing.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # A tag that disagrees with the package version must never publish.
+      - name: Tag matches the package version
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          test "v$version" = "$GITHUB_REF_NAME"
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      # The sdist must carry everything its own test suite needs.
+      - name: Tests pass from the unpacked sdist
+        run: |
+          mkdir sdist-check
+          tar -xzf dist/*.tar.gz -C sdist-check
+          cd sdist-check/*/
+          python -m unittest discover -s tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    if: vars.PUBLISH_TO_PYPI == 'true'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write   # proves this workflow's identity to PyPI; nothing else
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

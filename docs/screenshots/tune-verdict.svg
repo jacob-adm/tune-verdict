@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1145" height="421" viewBox="0 0 1145 421" role="img" aria-label="tune-verdict">
+<title>tune-verdict</title>
+<rect x="0.5" y="0.5" width="1144" height="420" rx="8" fill="#0d1117" stroke="#30363d"/>
+<path d="M0.5 34V8.5a8 8 0 0 1 8-8h1128a8 8 0 0 1 8 8V34z" fill="#161b22"/>
+<circle cx="18" cy="17" r="6" fill="#ff5f57"/>
+<circle cx="38" cy="17" r="6" fill="#febc2e"/>
+<circle cx="58" cy="17" r="6" fill="#28c840"/>
+<text x="572.5" y="21" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">tune-verdict</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">
+<text x="18" y="62" fill="#7ee787">$ tune-verdict verdict --base tests/data/study/base.json tests/data/study/r*.json</text>
+<text x="18" y="82" fill="#e6edf3">200 items, scored pass/fail; alpha 0.05 for the comparisons together.</text>
+<text x="18" y="102" fill="#e6edf3">Base (base): score 0.275 (95% interval 0.218-0.341).</text>
+<text x="18" y="122" fill="#e6edf3">run         score  95% interval  vs best           cost       vs base</text>
+<text x="18" y="142" fill="#e6edf3">r16-lr1e-3  0.000  0.000-0.019   worse (p&lt;0.0001)  3,375,000  worse (p&lt;0.0001)</text>
+<text x="18" y="162" fill="#e6edf3">r16-lr1e-4  1.000  0.981-1.000   tied (p=1.0000)   3,375,000  better (p&lt;0.0001)</text>
+<text x="18" y="182" fill="#e6edf3">r16-lr1e-5  1.000  0.981-1.000   tied (p=1.0000)   3,375,000  better (p&lt;0.0001)</text>
+<text x="18" y="202" fill="#e6edf3">r4-lr1e-3   0.000  0.000-0.019   worse (p&lt;0.0001)  844,000    worse (p&lt;0.0001)</text>
+<text x="18" y="222" fill="#e6edf3">r4-lr1e-4   0.995  0.972-0.999   tied (p=1.0000)   844,000    better (p&lt;0.0001)</text>
+<text x="18" y="242" fill="#e6edf3">r4-lr1e-5   1.000  0.981-1.000   best              844,000    better (p&lt;0.0001)</text>
+<text x="18" y="262" fill="#e6edf3"></text>
+<text x="18" y="282" fill="#e6edf3">No single winner: 4 runs are tied with the best within the noise. r4-lr1e-5 is the cheapest of them. It beats the base beyond the no</text>
+<text x="18" y="302" fill="#e6edf3">ise.</text>
+<text x="18" y="322" fill="#e6edf3">Recommended: r4-lr1e-5.</text>
+<text x="18" y="342" fill="#e6edf3">An exact paired test needs at least 6 items that one run gets right and the other gets wrong, all the same way, before p falls below</text>
+<text x="18" y="362" fill="#e6edf3"> 0.05.</text>
+<text x="18" y="382" fill="#e6edf3">With 200 items a score near 50% has a 95% interval about 14 points wide.</text>
+<text x="18" y="402" fill="#8b949e"># exit status 1</text>
+</g></svg>

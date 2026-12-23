@@ -7,4 +7,5 @@ include CONTRIBUTING.md SECURITY.md
 # The demo task and its instructions, which the tests check; not the data or sweep it makes.
 include demo/make_data.py demo/README.md
 # The CI workflow, which a test holds to the operating systems pyproject.toml names.
-include .github/workflows/test.yml
+include .github/workflows/test.yml .github/workflows/release.yml .github/workflows/suite-gate.yml
+include .github/suite-gate-rules.json

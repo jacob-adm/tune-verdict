@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The documentation says what the command does: the example, the fields and the links."""
+import html
 import json
 import os
 import re
@@ -12,7 +13,8 @@ except ImportError:  # loaded by id from the repository root
 from tune_verdict import cli, mcp
 
 PAGES = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/commands.md", "docs/AGENTS.md",
-         "docs/limitations-and-security.md", "docs/other-tools.md", "docs/mcp.md", "demo/README.md")
+         "docs/limitations-and-security.md", "docs/other-tools.md", "docs/mcp.md", "demo/README.md",
+         "docs/guide.md")
 
 
 def page(name):
@@ -23,13 +25,18 @@ def page(name):
 class DocsTest(unittest.TestCase):
 
     def test_readme_example_is_what_the_command_prints(self):
-        block = re.search(r"```console\n\$ tune-verdict verdict (.*?)\n(.*?)```", page("README.md"),
-                          re.S)
-        self.assertEqual(block.group(1),
-                         "--base tests/data/study/base.json tests/data/study/r*.json")
+        # The screenshot wraps long lines as a terminal does, so compare without whitespace.
+        svg = page("docs/screenshots/tune-verdict.svg")
+        lines = [html.unescape(t).replace("\u00a0", " ")
+                 for t in re.findall(r"<text [^>]*>([^<]*)</text>", svg)]
+        self.assertEqual(lines[0], "tune-verdict")  # the title bar
         code, out, _ = call("verdict", "--base", BASE, *RUNS)
+        shown = "".join(lines[1:])
+        expected = ("$ tune-verdict verdict --base tests/data/study/base.json "
+                    "tests/data/study/r*.json" + out + "# exit status %d" % code)
         self.assertEqual(code, 1)
-        self.assertEqual(block.group(2), out)
+        self.assertEqual(re.sub(r"\s+", "", shown), re.sub(r"\s+", "", expected))
+        self.assertIn("</title>", svg)
 
     def test_commands_page_names_every_output_field(self):
         result = json.loads(call("verdict", "--json", "--base", BASE, *RUNS)[1])
@@ -50,24 +57,41 @@ class DocsTest(unittest.TestCase):
                     if flag.startswith("--") and flag != "--help":
                         self.assertIn("`%s" % flag, text, flag)
 
+    def section(self, title):
+        return page("README.md").split("\n## %s\n" % title, 1)[1].split("\n## ", 1)[0]
+
+    def test_readme_has_the_sections_of_the_other_tools(self):
+        self.assertEqual(re.findall(r"^## (.*)$", page("README.md"), re.M),
+                         ["Example output", "Requirements", "Install", "How it works", "Commands",
+                          "Quick start", "Documentation", "License"])
+
+    def test_readme_links_are_absolute(self):
+        for target in re.findall(r'\]\(([^)]+)\)|src="([^"]+)"', page("README.md")):
+            target = target[0] or target[1]
+            self.assertTrue(target.startswith(("https://", "#")), target)
+
     def test_readme_lists_every_command(self):
-        listed = page("README.md").split("\n## What it does\n", 1)[1].split("\n## ", 1)[0]
         commands = re.findall(r"^\s*tune-verdict (\w+)", cli.USAGE, re.M)
         self.assertGreater(len(commands), 5)
+        usage = re.search(r"```\n(.*?)```", self.section("Commands"), re.S).group(1)
+        self.assertEqual(usage.splitlines(), [l.strip() for l in cli.USAGE.splitlines()])
+        listed = self.section("Commands").split("```", 2)[2]
         for command in commands:
             self.assertIn("`%s`" % command, listed, command)
 
-    def test_readme_opens_with_the_demo(self):
-        opening = page("README.md").split("\n## ", 1)[0]
-        images = [i for i in re.findall(r"!\[[^\]]+\]\(([^)]+)\)", opening) if ":" not in i]
-        self.assertEqual(images, ["docs/screenshots/board.gif"])
+    def test_readme_shows_the_demo_and_the_verdict(self):
+        raw = "https://raw.githubusercontent.com/jacob-adm/tune-verdict/main/"
+        images = re.findall(r'<img src="([^"]+)"', self.section("Example output"))
+        self.assertEqual(images, [raw + "docs/screenshots/board.gif",
+                                  raw + "docs/screenshots/tune-verdict.svg"])
         for image in images:
-            self.assertTrue(os.path.isfile(os.path.join(ROOT, image)), image)
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, image[len(raw):])), image)
         block = re.compile(r"```sh\n(.*?)```", re.S)
-        self.assertEqual(block.search(opening).group(1), block.search(page("demo/README.md")).group(1))
+        self.assertEqual(block.search(self.section("Quick start")).group(1),
+                         block.search(page("demo/README.md")).group(1))
 
     def test_pip_installs_into_a_virtual_environment(self):
-        for name, start in (("README.md", ""), ("README.md", "\n## Install\n"),
+        for name, start in (("README.md", "\n## Install\n"), ("README.md", "\n## Quick start\n"),
                             ("demo/README.md", "")):
             text = page(name).split(start, 1)[1] if start else page(name)
             lines = re.search(r"```sh\n(.*?)```", text, re.S).group(1).splitlines()

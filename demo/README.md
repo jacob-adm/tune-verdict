@@ -63,4 +63,6 @@ the eval items, five runs are within the noise of each other, so tune-verdict re
 cheapest: rank 4, with a quarter of rank 16's trainable parameters. Rank 16 at learning rate 0.001
 got every item wrong. The command exits 1, because no single run is better than all the others.
 
-Another machine or another mlx version can train slightly different runs from the same seed.
+A rerun can differ in the last digits even on the same machine: a second run of these commands in
+a fresh clone gave r16-lr1e-05 a validation loss of 0.323. Another machine or mlx version can
+differ more.

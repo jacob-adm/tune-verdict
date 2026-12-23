@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The source distribution carries everything its tests need."""
+import json
 import os
 import re
 import shutil
@@ -31,6 +32,28 @@ class SystemsTest(unittest.TestCase):
             matrix = re.search(r"^\s*os: \[(.*)\]$", handle.read(), re.M).group(1)
         self.assertEqual(sorted(s.strip().split("-")[0] for s in matrix.split(",")),
                          ["macos", "ubuntu"])
+
+
+class WorkflowsTest(unittest.TestCase):
+    """The release and suite-gate workflows are the ones the other public tools use."""
+
+    def read(self, *parts):
+        with open(os.path.join(ROOT, ".github", *parts), encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_a_tag_builds_and_checks_and_publishes_only_when_enabled(self):
+        release = self.read("workflows", "release.yml")
+        self.assertIn('tags: ["v*"]', release)
+        self.assertIn('test "v$version" = "$GITHUB_REF_NAME"', release)
+        self.assertIn("twine check --strict", release)
+        self.assertIn("if: vars.PUBLISH_TO_PYPI == 'true'", release)
+        self.assertIn("environment: pypi", release)
+
+    def test_pull_requests_run_the_pinned_suite_gate(self):
+        gate = self.read("workflows", "suite-gate.yml")
+        self.assertRegex(gate, r"uses: jacob-adm/suite-gate@[0-9a-f]{40} # v0\.9\.0\n")
+        self.assertIn("rules: .github/suite-gate-rules.json", gate)
+        self.assertEqual(json.loads(self.read("suite-gate-rules.json"))["format"], "gate-rules/1")
 
 
 class SdistTest(unittest.TestCase):
