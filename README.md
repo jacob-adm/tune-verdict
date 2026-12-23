@@ -1,5 +1,31 @@
 # tune-verdict
 
+[![Release](https://img.shields.io/github/v/release/jacob-adm/tune-verdict?style=flat-square&color=0F6378&label=release)](https://github.com/jacob-adm/tune-verdict/releases/latest) [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https://raw.githubusercontent.com/jacob-adm/tune-verdict/main/pyproject.toml&style=flat-square&color=0F6378&label=python)](pyproject.toml) [![Licence](https://img.shields.io/github/license/jacob-adm/tune-verdict?style=flat-square&color=0F6378&label=licence)](LICENSE)
+
+tune-verdict fine-tunes open-weight models on a Mac with MLX or on Linux with PyTorch, sweeps the
+knobs, and tells you which runs really did better on your own eval set, item by item, instead of
+which had the lowest loss.
+
+![tune-verdict's page following a sweep of six LoRA runs: the verdict, each run's score with its 95% interval against the untuned model, and the loss curves](docs/screenshots/board.gif)
+
+Six LoRA runs of Gemma 3 270M learning to rewrite dates, recorded from tune-verdict's page while
+they trained on a Mac, sped up. To run it yourself:
+
+```sh
+git clone https://github.com/jacob-adm/tune-verdict && cd tune-verdict
+python3 -m pip install ".[mlx]"
+python3 demo/make_data.py demo/data
+tune-verdict sweep --model lmstudio-community/gemma-3-270m-it-MLX-8bit \
+  --data demo/data --eval demo/data/eval.jsonl --out demo/sweep \
+  --rank 4,16 --learning-rate 1e-5,1e-4,1e-3 --iters 200 --batch-size 8 --layers 16 \
+  --max-seq-length 256 --seed 18 --steps-per-report 10 --steps-per-eval 50 --max-tokens 16
+tune-verdict serve demo/sweep   # in a second terminal, once the sweep prints its first line
+```
+
+[The demo](demo/README.md) describes the task and what the sweep printed.
+
+## Why
+
 Tuning a model means trying knob settings (learning rate, LoRA rank, epochs) and keeping the run
 that did best. Tuning tools show a loss chart for that. In a sweep of six LoRA runs of a small
 model on a date-formatting task, the lowest validation loss was 0.242, against 0.243 for three
@@ -11,14 +37,18 @@ tune-verdict compares runs item by item on your own eval set. It names a winner 
 is larger than the noise, and when runs are tied it recommends the cheapest of them. With the
 untuned model as a base, it also says whether tuning helped at all.
 
-`verdict` takes per-item scores from any trainer. Around it, tune-verdict runs the tuning loop
-with MLX on a Mac or PyTorch on Linux. `check` reads a model folder or Hub repo for what would
-stop a run and estimates the memory an MLX run needs. `plan` says how small a gain an eval set
-can show. `run` trains and scores one run and `sweep` a grid of knob values, both after counting
-what `--max-seq-length` would cut from the training data, and `serve` shows them on a local page
-as they train. `export` fuses the pick into its base model and checks that it still scores the
-same, and `compare` does the same for a copy that Ollama or LM Studio serves. `mcp` offers these
-commands to a coding agent.
+## What it does
+
+- `verdict` judges runs from their per-item scores, from tune-verdict or any other trainer.
+- `check` reads a model folder or Hugging Face repo for what would stop a run, and estimates the
+  memory an MLX run needs.
+- `plan` says how small a gain an eval set can show, before any training.
+- `run` trains and scores one run, and `sweep` a grid of knob values. Both first count what
+  `--max-seq-length` would cut from the training data.
+- `serve` shows a sweep on a local page while it trains.
+- `export` fuses the pick into its base model and checks that it still scores the same.
+- `compare` does the same check for a copy that Ollama or LM Studio serves.
+- `mcp` offers these commands to a coding agent.
 
 ## Example output
 

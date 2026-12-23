@@ -12,7 +12,7 @@ except ImportError:  # loaded by id from the repository root
 from tune_verdict import cli, mcp
 
 PAGES = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/commands.md", "docs/AGENTS.md",
-         "docs/limitations-and-security.md", "docs/other-tools.md", "docs/mcp.md")
+         "docs/limitations-and-security.md", "docs/other-tools.md", "docs/mcp.md", "demo/README.md")
 
 
 def page(name):
@@ -50,12 +50,21 @@ class DocsTest(unittest.TestCase):
                     if flag.startswith("--") and flag != "--help":
                         self.assertIn("`%s" % flag, text, flag)
 
-    def test_readme_opening_names_every_command(self):
-        opening = page("README.md").split("\n## ", 1)[0]
+    def test_readme_lists_every_command(self):
+        listed = page("README.md").split("\n## What it does\n", 1)[1].split("\n## ", 1)[0]
         commands = re.findall(r"^\s*tune-verdict (\w+)", cli.USAGE, re.M)
         self.assertGreater(len(commands), 5)
         for command in commands:
-            self.assertIn("`%s`" % command, opening, command)
+            self.assertIn("`%s`" % command, listed, command)
+
+    def test_readme_opens_with_the_demo(self):
+        opening = page("README.md").split("\n## ", 1)[0]
+        images = [i for i in re.findall(r"!\[[^\]]+\]\(([^)]+)\)", opening) if ":" not in i]
+        self.assertEqual(images, ["docs/screenshots/board.gif"])
+        for image in images:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, image)), image)
+        block = re.compile(r"```sh\n(.*?)```", re.S)
+        self.assertEqual(block.search(opening).group(1), block.search(page("demo/README.md")).group(1))
 
     def test_usage_line_matches(self):
         self.assertIn(cli.USAGE.splitlines()[0], page("docs/commands.md"))
