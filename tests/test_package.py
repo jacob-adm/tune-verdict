@@ -56,6 +56,36 @@ class WorkflowsTest(unittest.TestCase):
         self.assertEqual(json.loads(self.read("suite-gate-rules.json"))["format"], "gate-rules/1")
 
 
+class EngineVersionsTest(unittest.TestCase):
+    """The engine extras install only the release series that were tested, as the README says."""
+
+    NAMES = {"mlx-lm": "mlx-lm", "mlx": "mlx", "torch": "PyTorch", "transformers": "Transformers",
+             "peft": "PEFT", "trl": "TRL", "datasets": "Datasets"}
+
+    def extras(self):
+        with open(os.path.join(ROOT, "pyproject.toml"), "rb") as handle:
+            extras = tomllib.load(handle)["project"]["optional-dependencies"]
+        return [re.fullmatch(r"([a-z-]+)>=([0-9.]+),<([0-9.]+)", r) or r
+                for name in ("mlx", "torch") for r in extras[name]]
+
+    def test_every_engine_library_is_capped_at_its_next_release_series(self):
+        for found in self.extras():
+            with self.subTest(found if isinstance(found, str) else found.group(1)):
+                self.assertIsInstance(found, re.Match, "needs a lower and an upper bound")
+                low, high = ([int(n) for n in v.split(".")] for v in found.group(2, 3))
+                self.assertLess(low, high)
+                self.assertEqual(len(high), 2 if low[0] == 0 else 1, "next minor for 0.x, else major")
+
+    def test_the_readme_names_the_same_ranges(self):
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+            readme = handle.read()
+        requirements = " ".join(readme[readme.index("## Requirements"):readme.index("## Install")].split())
+        self.assertEqual(set(self.NAMES), {found.group(1) for found in self.extras()})
+        for found in self.extras():
+            name, low, high = found.groups()
+            self.assertIn("%s %s to %s" % (self.NAMES[name], low, high), requirements)
+
+
 class SdistTest(unittest.TestCase):
 
     def test_sdist_has_tests_docs_and_spdx_license(self):
