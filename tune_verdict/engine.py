@@ -11,6 +11,26 @@ from pathlib import Path
 from . import alarm, datacheck, evalset
 from .verdict import RUN_FORMAT
 
+
+def write_json(path, obj):
+    """Write OBJ to PATH as JSON, so that PATH is either complete or as it was before.
+
+    The text goes to a hidden file in the same folder first and is renamed into place, so Ctrl-C
+    or a crash never leaves half a file for the board, a verdict or a later run to read.
+    """
+    path = Path(path)
+    temp = path.with_name(".%s.%d.tmp" % (path.name, os.getpid()))
+    try:
+        with open(temp, "w", encoding="utf-8") as handle:
+            json.dump(obj, handle, indent=1)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, path)
+    finally:
+        if temp.exists():
+            temp.unlink()
+
 # mlx-lm's defaults, except alpha (2 x rank when not given) and the learning rate (1e-4;
 # mlx-lm's 1e-5 is low for LoRA). MLX's scale multiplies the adapter output: scale = alpha / rank.
 KNOBS = {"rank": 8, "lora_alpha": None, "dropout": 0.0, "learning_rate": 1e-4, "iters": 1000,
@@ -231,8 +251,7 @@ def train_and_score(model, items, out, data=None, knobs=None, base=False, name=N
         job["data"] = str(Path(data).resolve())
         if engine_name == "mlx":
             job["mlx"] = mlx_config(knobs, model, Path(data).resolve(), out / "adapter")
-    with open(out / "job.json", "w", encoding="utf-8") as handle:
-        json.dump(job, handle, indent=1)
+    write_json(out / "job.json", job)
     env = dict(os.environ, PYTHONUNBUFFERED="1")
     package_root = str(Path(__file__).resolve().parent.parent)
     env["PYTHONPATH"] = os.pathsep.join(p for p in (package_root, env.get("PYTHONPATH")) if p)
@@ -256,9 +275,7 @@ def train_and_score(model, items, out, data=None, knobs=None, base=False, name=N
     result = assemble(items, outputs, events, knobs, base, name, match, model, seconds)
     if checked is not None:
         result["data_check"] = datacheck.public(checked)
-    with open(out / "run.json", "w", encoding="utf-8") as handle:
-        json.dump(result, handle, indent=1)
-        handle.write("\n")
+    write_json(out / "run.json", result)
     return result
 
 

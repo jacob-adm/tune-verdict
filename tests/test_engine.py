@@ -36,6 +36,42 @@ class Scratch(unittest.TestCase):
         return path
 
 
+class AtomicWriteTest(Scratch):
+    """Result files are complete or as they were: a failed write leaves no half file behind."""
+
+    def test_a_write_replaces_the_file_whole(self):
+        path = os.path.join(self.dir, "run.json")
+        engine.write_json(path, {"a": 1})
+        engine.write_json(path, {"b": [1, 2]})
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle), {"b": [1, 2]})
+        self.assertEqual(os.listdir(self.dir), ["run.json"])
+
+    def test_a_failed_write_keeps_the_old_file_and_leaves_no_temporary_file(self):
+        path = os.path.join(self.dir, "sweep.json")
+        engine.write_json(path, {"runs": ["r1"]})
+        with self.assertRaises(TypeError):  # json.dump has written part of the text by then
+            engine.write_json(path, {"runs": ["r1", "r2"], "verdict": object()})
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle), {"runs": ["r1"]})
+        self.assertEqual(os.listdir(self.dir), ["sweep.json"])
+
+    def test_a_failed_first_write_leaves_nothing(self):
+        with self.assertRaises(TypeError):
+            engine.write_json(os.path.join(self.dir, "export.json"), {"x": object()})
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_no_result_file_is_written_in_place(self):
+        package = os.path.join(ROOT, "tune_verdict")
+        for name in sorted(os.listdir(package)):
+            if name.endswith(".py"):
+                with open(os.path.join(package, name), encoding="utf-8") as handle:
+                    text = handle.read()
+                for result in ("job.json", "run.json", "sweep.json", "export.json"):
+                    with self.subTest(name, result=result):
+                        self.assertNotRegex(text, r'open\([^)]*"%s"[^)]*"w"' % result)
+
+
 class EvalSetTest(Scratch):
 
     def test_reads_the_date_items(self):
