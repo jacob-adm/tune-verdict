@@ -41,7 +41,7 @@ Issues = "https://github.com/jacob-adm/tune-verdict/issues"
 tune-verdict = "tune_verdict.cli:run"
 
 [tool.setuptools]
-packages = ["tune_verdict"]
+packages = ["tune_verdict", "tune_verdict.web"]
 
 [tool.setuptools.package-data]
-tune_verdict = ["web/*"]
+"tune_verdict.web" = ["*.html", "*.js", "*.css"]
