@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The statistics give the textbook values."""
+import math
+import random
 import unittest
 
 from tune_verdict import stats
@@ -58,3 +60,63 @@ class StatsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+try:
+    import numpy
+    from scipy import stats as scipy_stats
+except ImportError:
+    scipy_stats = None
+
+
+@unittest.skipUnless(scipy_stats, "needs SciPy (CI installs it for this check)")
+class AgreesWithSciPyTest(unittest.TestCase):
+    """The hand-written statistics give SciPy's answers on thousands of seeded random inputs."""
+
+    def test_exact_mcnemar_is_scipys_two_sided_binomial_test(self):
+        rng = random.Random(1)
+        for _ in range(5000):
+            x, y = rng.randint(0, 400), rng.randint(0, 400)
+            if x + y == 0:
+                continue
+            p, _, _ = stats.mcnemar([1] * x + [0] * y, [0] * x + [1] * y)
+            expected = scipy_stats.binomtest(x, x + y, 0.5).pvalue
+            self.assertTrue(math.isclose(p, expected, rel_tol=1e-9, abs_tol=1e-300), (x, y, p, expected))
+
+    def test_wilson_is_scipys_wilson_interval(self):
+        rng = random.Random(2)
+        for _ in range(5000):
+            n = rng.randint(1, 5000)
+            k = rng.randint(0, n)
+            ci = scipy_stats.binomtest(k, n).proportion_ci(confidence_level=0.95, method="wilson")
+            low, high = stats.wilson(k, n)
+            self.assertAlmostEqual(low, ci.low, delta=1e-9, msg=(k, n))
+            self.assertAlmostEqual(high, ci.high, delta=1e-9, msg=(k, n))
+
+    def test_sign_flip_is_within_its_resolution_of_the_exact_paired_test(self):
+        rng = random.Random(3)
+        for _ in range(100):
+            n = rng.randint(4, 12)
+            a = [round(rng.random(), 2) for _ in range(n)]
+            b = [round(min(1.0, max(0.0, v + rng.gauss(0.1, 0.2))), 2) for v in a]
+            if sum(a) == sum(b):
+                continue
+            exact = scipy_stats.permutation_test(
+                (numpy.array(a), numpy.array(b)), lambda x, y, axis: numpy.sum(x - y, axis=axis),
+                permutation_type="samples", n_resamples=numpy.inf).pvalue
+            p = stats.sign_flip(a, b)
+            resolution = 5 * math.sqrt(exact * (1 - exact) / 10000) + 1 / 10001
+            self.assertLessEqual(abs(p - exact), resolution, (a, b, p, exact))
+
+    def test_split_test_is_scipys_exact_permutation_test(self):
+        rng = random.Random(4)
+        for _ in range(300):
+            k = rng.randint(2, 7)
+            a = [round(rng.random(), 3) for _ in range(k)]
+            b = [round(rng.random() + rng.choice((0, 0.3)), 3) for _ in range(k)]
+            exact = scipy_stats.permutation_test(
+                (numpy.array(a), numpy.array(b)),
+                lambda x, y, axis: numpy.mean(x, axis=axis) - numpy.mean(y, axis=axis),
+                permutation_type="independent", n_resamples=numpy.inf).pvalue
+            p = stats.split_test(a, b)
+            self.assertTrue(math.isclose(p, min(1.0, exact), rel_tol=1e-9), (a, b, p, exact))

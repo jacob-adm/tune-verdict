@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly too: the live job below installs the newest library versions the package allows.
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
@@ -24,6 +27,14 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m pip install .
       - run: tune-verdict --version
+      # SciPy is for this check only: the statistics give its answers on thousands of inputs.
+      - name: Statistics agree with SciPy
+        if: matrix.os == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          python -m pip install scipy
+          python -m unittest tests.test_stats -v 2>&1 | tee stats.log
+          ! grep -q "skipped" stats.log
 
   # The package a registry would receive: built and checked on every change.
   package:
@@ -42,3 +53,48 @@ jobs:
           mkdir sdist
           tar -xzf dist/*.tar.gz -C sdist --strip-components=1
           cd sdist && python -m unittest discover -s tests -v
+
+  # Trains, scores, exports and sweeps a real model with the PyTorch engine on the CPU, so the
+  # live tests that skip everywhere else run on every change and every week.
+  live-torch:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      MODEL_REVISION: 12fd25f77366fa6b3b4b768ec3050bf629380bac
+      MODEL_SHA256: 5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        id: model
+        with:
+          path: ${{ runner.temp }}/models
+          key: smollm2-135m-instruct-${{ env.MODEL_REVISION }}-${{ hashFiles('.github/workflows/test.yml') }}
+      - name: Download SmolLM2-135M-Instruct at a fixed revision
+        if: steps.model.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/models/SmolLM2-135M-Instruct"
+          mkdir -p "$dir"
+          # README.md is the model card: check reads the licence from it.
+          for f in README.md config.json generation_config.json merges.txt model.safetensors \
+                   special_tokens_map.json tokenizer.json tokenizer_config.json vocab.json; do
+            curl -fsSL --retry 3 -o "$dir/$f" \
+              "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/$MODEL_REVISION/$f"
+          done
+          echo "$MODEL_SHA256  $dir/model.safetensors" | sha256sum -c -
+      - name: Install the PyTorch engine (CPU build)
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install ".[torch]" tensorboard setuptools
+          python -m pip list | grep -iE "^(torch|transformers|peft|trl|datasets|accelerate|tensorboard) "
+      - name: Tests, with no PyTorch, engine, TensorBoard or Hub test skipped
+        shell: bash
+        env:
+          TUNE_VERDICT_TORCH_MODEL: ${{ runner.temp }}/models/SmolLM2-135M-Instruct
+          TUNE_VERDICT_HUB_LIVE: "1"
+        run: |
+          python -m unittest discover -s tests -v 2>&1 | tee test.log
+          ! grep -E "skipped '(needs[^']*(TORCH|PyTorch|torch|an engine|tensorboard|HUB_LIVE)|setuptools)" test.log
