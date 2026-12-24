@@ -10,6 +10,7 @@ import tarfile
 import tempfile
 import tomllib
 import unittest
+import zipfile
 
 try:
     from fixtures import ROOT
@@ -17,7 +18,27 @@ except ImportError:  # loaded by id from the repository root
     from tests.fixtures import ROOT
 
 BUILD = ("import sys\nfrom setuptools import build_meta\n"
-         "print(build_meta.build_sdist(sys.argv[1]))\n")
+         "print(getattr(build_meta, sys.argv[2])(sys.argv[1]))\n")
+
+
+def build(test, hook):
+    """Build with setuptools' own backend in a copy of the tree; returns (path, stderr)."""
+    try:
+        import setuptools
+    except ImportError:
+        test.skipTest("setuptools is not installed")
+    if int(setuptools.__version__.split(".")[0]) < 77:
+        test.skipTest("setuptools is older than 77, which pyproject.toml requires")
+    out = tempfile.mkdtemp(prefix="tune-verdict-build-")
+    test.addCleanup(shutil.rmtree, out, True)
+    src = os.path.join(out, "src")
+    shutil.copytree(ROOT, src, symlinks=True, ignore=shutil.ignore_patterns(
+        ".git", ".venv", "build", "dist", "*.egg-info", "__pycache__"))
+    proc = subprocess.run([sys.executable, "-c", BUILD, out, hook], cwd=src,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    test.assertEqual(proc.returncode, 0, proc.stderr)
+    name = proc.stdout.decode("ascii").strip().splitlines()[-1]
+    return os.path.join(out, name), proc.stderr.decode("utf-8", "replace")
 
 
 class SystemsTest(unittest.TestCase):
@@ -118,29 +139,27 @@ class EngineVersionsTest(unittest.TestCase):
 class SdistTest(unittest.TestCase):
 
     def test_sdist_has_tests_docs_and_spdx_license(self):
-        try:
-            import setuptools
-        except ImportError:
-            self.skipTest("setuptools is not installed")
-        if int(setuptools.__version__.split(".")[0]) < 77:
-            self.skipTest("setuptools is older than 77, which pyproject.toml requires")
-        out = tempfile.mkdtemp(prefix="tune-verdict-sdist-")
-        self.addCleanup(shutil.rmtree, out, True)
-        src = os.path.join(out, "src")
-        shutil.copytree(ROOT, src, symlinks=True, ignore=shutil.ignore_patterns(
-            ".git", ".venv", "build", "dist", "*.egg-info", "__pycache__"))
-        proc = subprocess.run([sys.executable, "-c", BUILD, out], cwd=src,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        name = proc.stdout.decode("ascii").strip().splitlines()[-1]
-        with tarfile.open(os.path.join(out, name)) as archive:
+        path, _ = build(self, "build_sdist")
+        name = os.path.basename(path)
+        with tarfile.open(path) as archive:
             members = set(m.split("/", 1)[1] for m in archive.getnames() if "/" in m)
             info = archive.extractfile(name[:-len(".tar.gz")] + "/PKG-INFO").read()
         for needed in ("LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md",
                        "docs/commands.md", "tests/fixtures.py", "tests/data/study/base.json",
-                       "tune_verdict/verdict.py"):
+                       "tune_verdict/verdict.py", "tune_verdict/web/index.html"):
             self.assertIn(needed, members)
         self.assertIn(b"License-Expression: Apache-2.0", info)
+
+
+class WheelTest(unittest.TestCase):
+
+    def test_the_wheel_carries_the_board_and_builds_without_warnings_about_it(self):
+        path, stderr = build(self, "build_wheel")
+        with zipfile.ZipFile(path) as wheel:
+            names = set(wheel.namelist())
+        for page in ("index.html", "app.js", "style.css"):
+            self.assertIn("tune_verdict/web/" + page, names)
+        self.assertNotIn("absent from the `packages` configuration", stderr)
 
 
 if __name__ == "__main__":
