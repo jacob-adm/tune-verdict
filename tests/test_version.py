@@ -32,8 +32,8 @@ class VersionTest(unittest.TestCase):
         info = found["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]
         self.assertEqual(info, {"name": "tune-verdict", "version": built})
 
-    def test_this_is_0_5_0(self):
-        self.assertEqual(__version__, "0.5.0")
+    def test_this_is_0_6_0(self):
+        self.assertEqual(__version__, "0.6.0")
 
 
 if __name__ == "__main__":

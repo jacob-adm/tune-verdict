@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tune-verdict"
-version = "0.5.0"
+version = "0.6.0"
 description = "Trains model runs from knob settings and says, item by item on your own eval set, which runs are better than which, naming a winner only when the gap is larger than the noise."
 readme = "README.md"
 requires-python = ">=3.11"
