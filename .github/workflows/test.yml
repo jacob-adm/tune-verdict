@@ -27,6 +27,14 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m pip install .
       - run: tune-verdict --version
+      # SciPy is for this check only: the statistics give its answers on thousands of inputs.
+      - name: Statistics agree with SciPy
+        if: matrix.os == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          python -m pip install scipy
+          python -m unittest tests.test_stats -v 2>&1 | tee stats.log
+          ! grep -q "skipped" stats.log
 
   # The package a registry would receive: built and checked on every change.
   package:
