@@ -15,6 +15,7 @@ OLLAMA_HOST = "127.0.0.1:11434"
 OPENAI_HOST = "127.0.0.1:1234"  # LM Studio's server
 TIMEOUT = 600  # seconds for one answer: the first one loads the model
 SHOWN = 5  # changed items the text report lists
+MAX_REPLY = 16 * 1024 * 1024  # bytes of one reply; an answer to one item is far smaller
 
 
 class ServedError(export.ExportError):
@@ -44,11 +45,11 @@ class Server:
             "Content-Type": "application/json", "User-Agent": "tune-verdict/" + __version__})
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
-                return json.load(answer)
+                raw = answer.read(MAX_REPLY + 1)
         except urllib.error.HTTPError as exc:
             with exc:
                 try:
-                    reason = json.load(exc).get("error") or exc.reason
+                    reason = json.loads(exc.read(MAX_REPLY + 1)).get("error") or exc.reason
                 except (ValueError, AttributeError):
                     reason = exc.reason
             if isinstance(reason, dict):
@@ -57,6 +58,11 @@ class Server:
         except (urllib.error.URLError, OSError) as exc:
             raise ServedError("cannot reach %s at %s (%s)" % (
                 self.label, self.url, getattr(exc, "reason", exc)))
+        if len(raw) > MAX_REPLY:
+            raise ServedError("%s at %s: a reply larger than %d MiB" % (
+                self.label, self.url, MAX_REPLY >> 20))
+        try:
+            return json.loads(raw)
         except ValueError:
             raise ServedError("%s at %s: an answer that is not JSON" % (self.label, self.url))
 

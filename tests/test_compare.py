@@ -138,6 +138,46 @@ class FakeOpenAI:
         self.server.server_close()
 
 
+class HugeReply:
+    """Answers the first request with valid JSON padded to SIZE bytes, as a wrong or hostile
+    server might, sent 1 MiB at a time. SENT counts the bytes the client took before it hung up."""
+
+    def __init__(self, size):
+        self.sent, self.done = 0, threading.Event()
+        fake, chunk = self, b" " * (1 << 20)
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(size))
+                self.end_headers()
+                try:
+                    while fake.sent + len(chunk) < size:
+                        self.wfile.write(chunk)
+                        fake.sent += len(chunk)
+                    self.wfile.write(b" " * (size - fake.sent - 2) + b"{}")
+                    fake.sent = size
+                except OSError:  # the client stopped reading
+                    pass
+                finally:
+                    fake.done.set()
+
+            do_POST = do_GET
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.host = "127.0.0.1:%d" % self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05},
+                         daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
 class CompareTest(unittest.TestCase):
     FLAG, MODEL = "--ollama", "tuned"
 
@@ -248,6 +288,17 @@ class CompareTest(unittest.TestCase):
             {"base": "base", "verdict": {"recommended": "base"}}))
         code, result, err = self.compare(self.dir, fake)
         self.assertEqual((code, result["run"]), (0, "base"), err)
+
+    def test_an_oversized_reply_is_refused(self):
+        huge = HugeReply(8 * served.MAX_REPLY)
+        self.addCleanup(huge.close)
+        code, _, err = call("compare", str(self.run_folder()), "--eval", EVAL, self.FLAG,
+                            self.MODEL, "--host", huge.host)
+        self.assertEqual(code, 2, err)
+        self.assertIn("a reply larger than 16 MiB", err)
+        self.assertTrue(huge.done.wait(10))
+        # compare hung up after the cap: the server sent at most that plus the socket buffers.
+        self.assertLess(huge.sent, 4 * served.MAX_REPLY)
 
     def test_what_cannot_be_compared(self):
         fake = self.serve(self.prompts())
