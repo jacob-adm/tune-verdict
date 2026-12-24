@@ -25,8 +25,11 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-mlx = ["mlx-lm>=0.32.2"]
-torch = ["torch>=2.16", "transformers>=5.27", "peft>=0.22", "trl>=1.20", "datasets>=5.2"]
+# From the versions tested up to the next release series that may change an interface: the
+# next minor for a 0.x library, the next major otherwise. README.md names the same ranges.
+mlx = ["mlx-lm>=0.32.2,<0.33", "mlx>=0.32.5,<0.34"]
+torch = ["torch>=2.16,<3", "transformers>=5.27,<6", "peft>=0.22,<0.23", "trl>=1.20,<2",
+         "datasets>=5.2,<6"]
 
 [project.urls]
 Homepage = "https://github.com/jacob-adm/tune-verdict"

@@ -40,5 +40,9 @@ installed.
 
 ## Changes
 
+The engine extras cap each library below its next release series. To raise a cap, run that
+engine's live tests with the new series installed, then change `pyproject.toml` and the README's
+Requirements together; the tests compare them.
+
 Keep the verdict in the standard library. A change to the output changes the README example and
 [Commands](docs/commands.md) in the same commit; the tests compare them.
