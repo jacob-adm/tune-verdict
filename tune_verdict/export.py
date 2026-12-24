@@ -155,8 +155,7 @@ def export(path, eval_path, out, dequantize=False):
               "dequantized": bool(dequantize), "eval": str(eval_path)}
     result.update(compare(run["scores"], scored["scores"], _outputs(folder / "outputs.jsonl"),
                           _outputs(out / "score" / "outputs.jsonl")))
-    with open(out / "export.json", "w", encoding="utf-8") as handle:
-        json.dump(result, handle, indent=1)
+    engine.write_json(out / "export.json", result)
     return result
 
 

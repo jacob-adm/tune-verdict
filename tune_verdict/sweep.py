@@ -99,7 +99,5 @@ def run(model, eval_path, data, out, values, match="exact", max_tokens=64,
         verdict = decide([parse_run(r, r["run"]) for r in finished],
                          base=parse_run(base, "base"), alpha=alpha, stopped=stopped)
     summary = {"format": SWEEP_FORMAT, "base": "base", "runs": rows, "verdict": verdict}
-    with open(out / "sweep.json", "w", encoding="utf-8") as handle:
-        json.dump(summary, handle, indent=1)
-        handle.write("\n")
+    engine.write_json(out / "sweep.json", summary)
     return summary
