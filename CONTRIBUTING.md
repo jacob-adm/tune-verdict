@@ -30,6 +30,10 @@ TUNE_VERDICT_TORCH_MODEL=/path/to/SmolLM2-135M-Instruct python3 -m unittest disc
 The MCP live tests start, follow and stop real sweeps with the first engine whose variable is
 set.
 
+CI runs the PyTorch live tests on every change and once a week, on Linux on the CPU with
+SmolLM2-135M-Instruct at a fixed revision, and fails if any of them is skipped. The MLX live
+tests run only where an MLX model is set.
+
 The MLX live tests train about ten short runs (about two minutes on an M4 Pro). The TensorBoard test
 reads the event files with TensorBoard's own reader; it runs where the `tensorboard` package is
 installed.
