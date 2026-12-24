@@ -36,11 +36,12 @@ supported.
 
 - Python 3.11 or later, on macOS or Linux.
 - The verdict, `check`, `plan` and `compare` use only the standard library.
-- To train and export: the MLX engine on Apple Silicon, or the PyTorch engine, which has been
-  tested on Linux on the CPU. Each extra installs a library from the version tested up to, but
-  not including, its next release series that may change its interface: mlx-lm 0.32.2 to 0.33,
-  mlx 0.32.5 to 0.34, PyTorch 2.16 to 3, Transformers 5.27 to 6, PEFT 0.22 to 0.23, TRL 1.20 to
-  2 and Datasets 5.2 to 6.
+- To train and export: the MLX engine on Apple Silicon, or the PyTorch engine. CI trains a real
+  model with PyTorch on Linux on the CPU on every change and once a week. CUDA and the Apple GPU
+  have not been tested. The MLX engine has been tested on an M4 Pro, not in CI. Each extra
+  installs a library from the version tested up to, but not including, its next release series
+  that may change its interface: mlx-lm 0.32.2 to 0.33, mlx 0.32.5 to 0.34, PyTorch 2.16 to 3,
+  Transformers 5.27 to 6, PEFT 0.22 to 0.23, TRL 1.20 to 2 and Datasets 5.2 to 6.
 
 ## Install
 

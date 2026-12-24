@@ -56,6 +56,10 @@ class WorkflowsTest(unittest.TestCase):
         self.assertIn("shell: bash", live[live.index("Tests, with no"):])
         self.assertIn("! grep -E \"skipped '(needs[^']*(TORCH|PyTorch|torch|an engine|tensorboard|HUB_LIVE)|setuptools)\" test.log",
                       live)
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+            readme = " ".join(handle.read().split())
+        self.assertIn("CI trains a real model with PyTorch on Linux on the CPU on every change and once a "
+                      "week. CUDA and the Apple GPU have not been tested.", readme)
 
     def test_a_tag_builds_and_checks_and_publishes_only_when_enabled(self):
         release = self.read("workflows", "release.yml")
