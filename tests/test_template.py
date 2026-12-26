@@ -24,7 +24,7 @@ LIVE = [os.environ.get("TUNE_VERDICT_LLAMA_" + n) for n in ("GGUF", "TEMPLATE")]
 # The stand-in "renders" TEMPLATE + the last message. It calls the tool rightly only when the
 # prompt has no doubled braces, and a template with REFUSE raises on a message with "no".
 SERVER = '''#!%s
-import json, os, sys
+import json, os, socketserver, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from tune_verdict.template import gguf_templates
 a = sys.argv
@@ -55,7 +55,11 @@ class H(BaseHTTPRequestHandler):
             m = {"content": None, "tool_calls": [{"function": {"name": "timer", "arguments": json.dumps({"minutes": int(said.split()[-1])})}}]}
         else: m = {"content": "Paris" if "{{" not in t else "I cannot."}
         self.out(200, {"choices": [{"message": m, "finish_reason": "length" if "CUT" in t else "stop"}]})
-HTTPServer(("127.0.0.1", int(arg("--port"))), H).serve_forever()
+class S(HTTPServer):
+    def server_bind(self):  # HTTPServer's own looks up a host name, which took 37 s on some Macs
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+S(("127.0.0.1", int(arg("--port"))), H).serve_forever()
 ''' % sys.executable
 
 def gguf(templates, version=3):
