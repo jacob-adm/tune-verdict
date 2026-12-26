@@ -457,6 +457,64 @@ The JSON: `format`, `eval` (the path, or null), `items`, `alpha`, `runs`,
 none) and, with `--gain`, `items_needed` (null when the gain is larger than the share changed,
 or more than 100,000 items are needed).
 
+## tune-verdict template
+
+```
+tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
+```
+
+A GGUF carries its own chat template, and it is not always the one of the model it was made from.
+This command serves the GGUF with llama.cpp's `llama-server`, once with the template in the file
+and once with another, and compares the prompts the server builds for your eval items. When they
+match and no item has `tools` it stops there. Otherwise it shows where they differ, scores the
+items with both, and compares them item by item.
+
+| Argument | Meaning |
+|:--|:--|
+| `GGUF` | A local GGUF file. |
+| `--against TEMPLATE` | A chat template file, or a model folder: its `chat_template.jinja` (with `additional_chat_templates`), `chat_template.json` or `tokenizer_config.json`, in that order. Of several named templates, `tool_use` when the items have `tools`, else `default`; a file that mixes both kinds of item is then refused. |
+| `--eval FILE` | The eval file. Every item needs `messages`; items may have `tools`. |
+| `--match` | `exact`, `contains` or `json`, as for `run`. Default `exact`. Items with a `call` do not use it. |
+| `--max-tokens` | Tokens for one answer, any reasoning included. Default 2048. |
+| `--ctx-size` | The server's context, prompt and answer together. Default 8192. |
+| `--llama-server PATH` | The `llama-server` program. Default: the one on `PATH`. |
+| `--json` | Print one `tune-verdict-template/1` object instead of text. |
+
+Exits 0 when the scores do not differ beyond the noise or nothing had to be scored, 1 when the
+scores differ, 2 on an error. A GGUF with no chat template is an error: `llama-server` would use a
+built-in one without saying so. Progress goes to standard error.
+
+- **The prompts are the server's own.** Two templates can differ in text and still give the same
+  prompt. The Qwen3.5-4B template in one GGUF has thinking off by default and the original has it
+  on, but `llama-server` sets thinking itself, and both gave the same prompt.
+- **Items with tools are always scored**, unless the two templates are the same text.
+  `llama-server` also uses the template to read a tool call out of the reply, so two templates
+  that build the same prompt can still give different calls.
+- **One server at a time.** It listens on a free port of 127.0.0.1 with one slot, and is stopped
+  when the command ends. The model is loaded twice, or three times when the prompts differ.
+  `LLAMA_ARG_*` variables are not passed on, so every other setting is the server's default.
+- **Greedy**, with the settings `compare` uses. An item without tools whose prompt is the same
+  with both templates is asked once.
+- **Refused conversations.** A template can refuse a conversation, such as one with a system
+  message. That item counts as wrong for that template. An item both refuse has no prompt to
+  compare, and the report says how many there are.
+- **Items that cannot be answered.** An item whose prompt fills the context is refused before
+  any is scored. When the server gives an error in place of an answer, such as a tool call it
+  could not read, the item counts as wrong and the report says how many there were.
+
+The object has `gguf`, `against`, `eval`, `match`, `max_tokens`, `ctx_size`, `items`,
+`same_template` (the text is the same, so nothing was run), `prompts_differ`, `refused_embedded`, `refused_other`, `first_difference` (null, or `id`,
+`embedded_prompt`, `other_prompt`, `embedded_refusal`, `other_refusal` and the differing
+`lines`), `scored` and `differs`. When the items were scored it also has `score_embedded`,
+`score_other`, `better_in_embedded`, `better_in_other`, `identical_answers` of
+`answers_compared`, `test`, `p`, `alpha`, `cut_embedded` and `cut_other` (answers cut
+off by `max_tokens` or a full context), `failed_embedded` and `failed_other` (errors in place of an answer), and `changed`: each item whose reply differs, with `embedded_reply`,
+`other_reply`, `embedded_score` and `other_score`.
+
+Qwen's own Q4_K_M GGUF of Qwen2.5-1.5B-Instruct shows the model a tool call with doubled braces.
+On 154 tool requests it made the right call on 134, and on 142 with the original model's
+template (p = 0.008). All 8 were requests to one of the four tools.
+
 ## The eval file
 
 One JSON object per line:
@@ -470,8 +528,21 @@ One JSON object per line:
 | `id` | Unique, 1 to 200 printable characters. |
 | `messages` or `prompt` | Exactly one. `messages` is put through the model's chat template; `prompt` is given as it is. |
 | `answer` | The expected answer, non-empty. With `--match json`, JSON text. |
+| `tools` | Only for `template`: the tools the model is offered, in the OpenAI format. |
+| `call` | Only for `template`, in place of `answer`: the one tool call expected, `{"name", "arguments"}`. |
 
 At most 100,000 items and 64 MiB.
+
+### Tool calls
+
+```json
+{"id": "timer-01", "messages": [{"role": "user", "content": "Start a timer for 5 minutes."}], "tools": [{"type": "function", "function": {"name": "set_timer", "parameters": {"type": "object", "properties": {"minutes": {"type": "integer"}}}}}], "call": {"name": "set_timer", "arguments": {"minutes": 5}}}
+```
+
+The item is right when the model makes exactly one call, to that tool, with equal arguments: the
+same ones, none missing and none extra, compared as JSON values (see below). `run`, `sweep`,
+`export` and `compare` refuse a file with such items, because they cannot give a model tools;
+`plan` counts them.
 
 ### JSON answers
 

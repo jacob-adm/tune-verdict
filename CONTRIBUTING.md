@@ -27,6 +27,13 @@ Datasets are installed and `TUNE_VERDICT_TORCH_MODEL` names a local Transformers
 TUNE_VERDICT_TORCH_MODEL=/path/to/SmolLM2-135M-Instruct python3 -m unittest discover -s tests
 ```
 
+The live test of `template` needs llama.cpp's `llama-server`, Qwen's Q4_K_M GGUF of
+Qwen2.5-1.5B-Instruct and the original model's folder or chat template. It is not run in CI:
+
+```sh
+TUNE_VERDICT_LLAMA_GGUF=/path/to/qwen2.5-1.5b-instruct-q4_k_m.gguf TUNE_VERDICT_LLAMA_TEMPLATE=/path/to/Qwen2.5-1.5B-Instruct python3 -m unittest tests.test_template
+```
+
 The MCP live tests start, follow and stop real sweeps with the first engine whose variable is
 set.
 

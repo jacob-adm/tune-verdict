@@ -55,6 +55,14 @@ person has loaded the model into Ollama or LM Studio, `tune-verdict compare SWEE
 eval.jsonl --ollama MODEL` (or `--openai MODEL` for LM Studio and other OpenAI-compatible
 servers) checks the served copy the same way; exit 1 means it is not the judged model.
 
+When a GGUF does worse than its original model, above all at tool calls, `tune-verdict template
+GGUF --against TEMPLATE --eval eval.jsonl --json` tells whether its chat template is the cause.
+Exit 1 means one template scores better beyond the noise. `same_template` true
+means the template is not the cause: look elsewhere. `scored` false means the model gets the same
+prompts from both; for a model that reasons, the server can still separate the reasoning from the
+answer differently, so look at a raw reply before ruling the template out. Exit 0 with `scored` true does
+not show the two are equally good.
+
 ## How to call it
 
 Write one `tune-verdict-run/1` file per run (see [Commands](commands.md)), then:

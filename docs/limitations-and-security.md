@@ -140,6 +140,25 @@
   Ollama 0.35.1's own safetensors import accepted that folder only with `--force`, and then its
   runner refused the architecture (`Gemma3ForCausalLM`).
 
+## The template command
+
+- It speaks only for llama.cpp's `llama-server` with its default settings. Ollama, LM Studio and
+  other servers can build other prompts from the same GGUF. Tested with llama.cpp 1.2.0 on an M4
+  Pro, on two models.
+- It compares the prompts of the items it is given. Templates that differ only for longer
+  conversations, tool results or a system message look the same unless an item has one.
+- An item without tools whose prompt is the same with both templates is taken to have the same
+  answer. `llama-server` also uses the template to separate a model's reasoning from its answer,
+  and a difference there is not seen for such an item.
+- A template is a program that comes with the model. `llama-server` runs it, as it does whenever
+  it serves that file; tune-verdict does not. Prompts, replies and errors are printed as JSON
+  text, so control characters in them do not reach the terminal.
+- It does not say which template is right, only which one scores better on your items.
+- It downloads nothing. The GGUF, the template and the eval items stay on this machine; the
+  server's log and the template's copy are in a temporary folder. The server is stopped and the
+  folder removed at the end, also when the command is interrupted or told to stop, but not when it
+  is killed outright (`kill -9`).
+
 ## The sweep and the alarm
 
 - A sweep runs one run at a time; there is no resume. A sweep that is interrupted keeps the

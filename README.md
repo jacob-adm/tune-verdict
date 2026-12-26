@@ -35,7 +35,8 @@ supported.
 ## Requirements
 
 - Python 3.11 or later, on macOS or Linux.
-- The verdict, `check`, `plan` and `compare` use only the standard library.
+- The verdict, `check`, `plan` and `compare` use only the standard library. `template` also needs
+  llama.cpp's `llama-server`.
 - To train and export: the MLX engine on Apple Silicon, or the PyTorch engine. CI trains a real
   model with PyTorch on Linux on the CPU on every change and once a week. CUDA and the Apple GPU
   have not been tested. The MLX engine has been tested on an M4 Pro, not in CI. Each extra
@@ -94,6 +95,7 @@ tune-verdict check [--json] [--hub [--revision R]] [--batch-size N ...] MODEL
 tune-verdict export RUN_OR_SWEEP --eval FILE --out DIR [--dequantize] [--json]
 tune-verdict compare RUN_OR_SWEEP --eval FILE (--ollama|--openai) MODEL [--host H] [--json]
 tune-verdict plan (--eval FILE | --items N) [--changed P1,P2...] [--runs K] [--gain G] [--json]
+tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
 tune-verdict --version
 ```
 
@@ -106,7 +108,9 @@ tune-verdict --version
 - `serve` shows a sweep on a local page while it trains.
 - `export` fuses the pick into its base model and checks that it still scores the same.
 - `compare` does the same check for a copy that Ollama or LM Studio serves.
-- `mcp` offers these commands to a coding agent: `claude mcp add tune-verdict -- tune-verdict mcp`.
+- `template` says whether the chat template in a GGUF gives the model other prompts than its
+  original's template, and whether that changes the score. It runs llama.cpp's `llama-server`.
+- `mcp` offers most of these commands to a coding agent: `claude mcp add tune-verdict -- tune-verdict mcp`.
 
 ## Quick start
 
