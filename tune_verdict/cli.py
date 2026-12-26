@@ -20,6 +20,7 @@ tune-verdict verdict [--json] [--base FILE] [--alpha A] RUN_FILE...
        tune-verdict export RUN_OR_SWEEP --eval FILE --out DIR [--dequantize] [--json]
        tune-verdict compare RUN_OR_SWEEP --eval FILE (--ollama|--openai) MODEL [--host H] [--json]
        tune-verdict plan (--eval FILE | --items N) [--changed P1,P2...] [--runs K] [--gain G] [--json]
+       tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
        tune-verdict --version"""
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -289,6 +290,29 @@ def parser():
     n.add_argument("--gain", type=_number(float, 0.1, 100, "--gain"),
                    help="a gain in points (3 for 3 points): also print the items it needs")
     n.add_argument("--json", action="store_true", help="print the tune-verdict-plan/1 object")
+    t = sub.add_parser(
+        "template", usage=USAGE.splitlines()[9].strip(),
+        help="say whether a GGUF's chat template changes the prompts and the scores",
+        description="Serve a GGUF with llama.cpp's llama-server, once with the chat template in "
+                    "the file and once with another, such as its original model's, and compare "
+                    "the prompts built for your eval items. Only when they differ, score the "
+                    "items with both, greedy, and compare item by item. Exits 0 when the scores "
+                    "do not differ beyond the noise, 1 when they do, 2 on an error.")
+    t.add_argument("gguf", metavar="GGUF", help="a local GGUF file")
+    t.add_argument("--against", required=True, metavar="TEMPLATE",
+                   help="a chat template file, or a model folder that has one")
+    t.add_argument("--eval", required=True, metavar="FILE",
+                   help='eval set: one {"id", "messages", "answer"} per line; with "tools", '
+                        '"call" can take the place of "answer"')
+    t.add_argument("--match", choices=MATCHES, default="exact", help="as for run")
+    t.add_argument("--max-tokens", type=_number(int, 1, 65536, "--max-tokens"), default=2048,
+                   help="tokens for one answer, any reasoning included (default 2048)")
+    t.add_argument("--ctx-size", type=_number(int, 256, 1048576, "--ctx-size"), default=8192,
+                   help="llama-server's context, prompt and answer together (default 8192)")
+    t.add_argument("--llama-server", metavar="PATH",
+                   help="the llama-server program (default: the one on PATH)")
+    t.add_argument("--json", action="store_true",
+                   help="print the tune-verdict-template/1 object")
     return p
 
 
@@ -432,6 +456,18 @@ def main(argv=None, stdout=None, stderr=None):
             return 2
         stdout.write(json.dumps(result, indent=1) + "\n" if args.json else plan.render(result))
         return 0
+    if args.command == "template":
+        from . import template
+        try:
+            result = template.compare(
+                args.gguf, args.against, args.eval, args.match, args.max_tokens, args.ctx_size,
+                args.llama_server, lambda line: (stderr.write(line + "\n"), stderr.flush()))
+        except template.export.ExportError as exc:
+            stderr.write("tune-verdict: %s\n" % exc)
+            return 2
+        stdout.write(json.dumps(result, indent=1) + "\n" if args.json
+                     else template.render(result))
+        return 1 if result["differs"] else 0
     if args.command == "mcp":
         from . import mcp
         mcp.serve(mcp.Server(), sys.stdin, stdout)
@@ -489,7 +525,7 @@ def _run(args, stdout, stderr):
 def plan_of(args):
     """The plan for parsed plan arguments."""
     from . import plan
-    items = len(evalset.load(args.eval)) if args.eval else args.items
+    items = len(evalset.load(args.eval, tools=True)) if args.eval else args.items
     return plan.plan(items, args.changed, args.runs, args.alpha, args.power, args.gain,
                      eval_path=args.eval)
 

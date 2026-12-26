@@ -20,8 +20,31 @@ def _messages(value):
         for m in value))
 
 
-def load(path):
-    """Read an eval file: {"id", "messages" or "prompt", "answer"} per line."""
+def _call_problem(row):
+    """What is wrong with an item's "tools" and "call", or None."""
+    tools = row.get("tools")
+    if "tools" in row and not (isinstance(tools, list) and tools and all(
+            isinstance(t, dict) and isinstance(t.get("function"), dict)
+            and isinstance(t["function"].get("name"), str) for t in tools)):
+        return "\"tools\" must be a list of {\"type\", \"function\": {\"name\", ...}}"
+    if "tools" in row and "messages" not in row:
+        return "\"tools\" needs \"messages\""
+    if "call" not in row:
+        return None
+    call = row["call"]
+    if "answer" in row:
+        return "give exactly one of \"answer\" and \"call\""
+    if not (isinstance(call, dict) and isinstance(call.get("name"), str)
+            and isinstance(call.get("arguments"), dict)):
+        return "\"call\" must be {\"name\", \"arguments\": {...}}"
+    if call["name"] not in [t["function"]["name"] for t in tools or []]:
+        return "\"call\" names no tool in \"tools\""
+    return None
+
+
+def load(path, tools=False):
+    """Read an eval file: {"id", "messages" or "prompt", "answer"} per line. With TOOLS, an item
+    may also have "tools", and a "call" in place of "answer"; without, such an item is refused."""
     try:
         with open(path, "rb") as handle:
             data = handle.read(MAX_BYTES + 1)
@@ -51,8 +74,14 @@ def load(path):
         if item_id in seen:
             raise EvalError("%s: id %r is used twice" % (where, item_id))
         seen.add(item_id)
+        if not tools and ("tools" in row or "call" in row):
+            raise EvalError("%s: items with \"tools\" or \"call\" are for tune-verdict template; "
+                            "this command cannot give a model tools" % where)
+        problem = _call_problem(row)
+        if problem:
+            raise EvalError("%s: %s" % (where, problem))
         answer = row.get("answer")
-        if not isinstance(answer, str) or not answer.strip():
+        if "call" not in row and not (isinstance(answer, str) and answer.strip()):
             raise EvalError("%s: \"answer\" must be a non-empty string" % where)
         has_prompt, has_messages = "prompt" in row, "messages" in row
         if has_prompt == has_messages:
@@ -62,7 +91,8 @@ def load(path):
         if has_messages and not _messages(row["messages"]):
             raise EvalError("%s: \"messages\" must be a list of {\"role\", \"content\"} strings"
                             % where)
-        item = {"id": item_id, "answer": answer}
+        item = {"id": item_id}
+        item.update((k, row[k]) for k in ("answer", "tools", "call") if k in row)
         item["messages" if has_messages else "prompt"] = row["messages" if has_messages else "prompt"]
         items.append(item)
         if len(items) > MAX_ITEMS:
@@ -78,6 +108,8 @@ def check(items, match, path):
     if match != "json":
         return
     for item in items:
+        if "call" in item:
+            continue
         try:
             json.loads(item["answer"])
         except ValueError:
@@ -118,6 +150,17 @@ def same(a, b):
     if isinstance(a, list) and isinstance(b, list):
         return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
     return type(a) is type(b) and a == b
+
+
+def score_call(calls, expected):
+    """1 if CALLS, [{"name", "arguments" as JSON text}], is exactly the EXPECTED call, else 0."""
+    if len(calls) != 1 or calls[0].get("name") != expected["name"]:
+        return 0
+    try:
+        arguments = json.loads(calls[0].get("arguments") or "")
+    except (TypeError, ValueError):
+        return 0
+    return int(same(arguments, expected["arguments"]))
 
 
 def score(output, answer, match):

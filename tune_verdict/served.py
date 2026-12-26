@@ -34,6 +34,14 @@ def host_url(host, default, port):
     return "%s://%s%s" % (parts.scheme, netloc, parts.path)
 
 
+class Refused(ServedError):
+    """The server answered with an HTTP error; REASON is what it said."""
+
+    def __init__(self, message, reason):
+        super().__init__(message)
+        self.reason = str(reason)
+
+
 class Server:
     """JSON over HTTP to one server."""
 
@@ -54,7 +62,7 @@ class Server:
                     reason = exc.reason
             if isinstance(reason, dict):
                 reason = reason.get("message") or json.dumps(reason)
-            raise ServedError("%s at %s: %s" % (self.label, self.url, reason))
+            raise Refused("%s at %s: %s" % (self.label, self.url, reason), reason)
         except (urllib.error.URLError, OSError) as exc:
             raise ServedError("cannot reach %s at %s (%s)" % (
                 self.label, self.url, getattr(exc, "reason", exc)))
