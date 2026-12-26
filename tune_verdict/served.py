@@ -47,12 +47,15 @@ class Server:
 
     label = "the server"
 
+    def _open(self, request):
+        return urllib.request.urlopen(request, timeout=TIMEOUT)
+
     def _call(self, url, body=None):
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(url, data, {
             "Content-Type": "application/json", "User-Agent": "tune-verdict/" + __version__})
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
+            with self._open(request) as answer:
                 raw = answer.read(MAX_REPLY + 1)
         except urllib.error.HTTPError as exc:
             with exc:

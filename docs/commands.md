@@ -466,13 +466,13 @@ tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
 A GGUF carries its own chat template, and it is not always the one of the model it was made from.
 This command serves the GGUF with llama.cpp's `llama-server`, once with the template in the file
 and once with another, and compares the prompts the server builds for your eval items. When they
-match it stops there. When they differ it shows where, scores the items with both, and compares
-them item by item.
+match and no item has `tools` it stops there. Otherwise it shows where they differ, scores the
+items with both, and compares them item by item.
 
 | Argument | Meaning |
 |:--|:--|
 | `GGUF` | A local GGUF file. |
-| `--against TEMPLATE` | A chat template file, or a model folder: its `chat_template.jinja`, `chat_template.json` or `tokenizer_config.json`, in that order. Of several named templates, `default`. |
+| `--against TEMPLATE` | A chat template file, or a model folder: its `chat_template.jinja`, `chat_template.json` or `tokenizer_config.json`, in that order. Of several named templates, `tool_use` when the items have `tools`, else `default`; a file that mixes both kinds of item is then refused. |
 | `--eval FILE` | The eval file. Every item needs `messages`; items may have `tools`. |
 | `--match` | `exact`, `contains` or `json`, as for `run`. Default `exact`. Items with a `call` do not use it. |
 | `--max-tokens` | Tokens for one answer, any reasoning included. Default 2048. |
@@ -480,28 +480,35 @@ them item by item.
 | `--llama-server PATH` | The `llama-server` program. Default: the one on `PATH`. |
 | `--json` | Print one `tune-verdict-template/1` object instead of text. |
 
-Exits 0 when the prompts match or the scores do not differ beyond the noise, 1 when the scores
-differ, 2 on an error. Progress goes to standard error.
+Exits 0 when the scores do not differ beyond the noise or nothing had to be scored, 1 when the
+scores differ, 2 on an error. A GGUF with no chat template is an error: `llama-server` would use a
+built-in one without saying so. Progress goes to standard error.
 
 - **The prompts are the server's own.** Two templates can differ in text and still give the same
   prompt. The Qwen3.5-4B template in one GGUF has thinking off by default and the original has it
   on, but `llama-server` sets thinking itself, and both gave the same prompt.
+- **Items with tools are always scored**, unless the two templates are the same text.
+  `llama-server` also uses the template to read a tool call out of the reply, so two templates
+  that build the same prompt can still give different calls.
 - **One server at a time.** It listens on a free port of 127.0.0.1 with one slot, and is stopped
   when the command ends. The model is loaded twice, or three times when the prompts differ.
   `LLAMA_ARG_*` variables are not passed on, so every other setting is the server's default.
-- **Greedy**, with the settings `compare` uses. An item whose prompt is the same with both
-  templates is asked once.
+- **Greedy**, with the settings `compare` uses. An item without tools whose prompt is the same
+  with both templates is asked once.
 - **Refused conversations.** A template can refuse a conversation, such as one with a system
   message. That item counts as wrong for that template. An item both refuse has no prompt to
   compare, and the report says how many there are.
+- **Items that cannot be answered.** An item whose prompt fills the context is refused before
+  any is scored. When the server gives an error in place of an answer, such as a tool call it
+  could not read, the item counts as wrong and the report says how many there were.
 
 The object has `gguf`, `against`, `eval`, `match`, `max_tokens`, `ctx_size`, `items`,
-`prompts_differ`, `refused_embedded`, `refused_other`, `first_difference` (null, or `id`,
+`same_template` (the text is the same, so nothing was run), `prompts_differ`, `refused_embedded`, `refused_other`, `first_difference` (null, or `id`,
 `embedded_prompt`, `other_prompt`, `embedded_refusal`, `other_refusal` and the differing
 `lines`), `scored` and `differs`. When the items were scored it also has `score_embedded`,
 `score_other`, `better_in_embedded`, `better_in_other`, `identical_answers` of
 `answers_compared`, `test`, `p`, `alpha`, `cut_embedded` and `cut_other` (answers that reached
-`max_tokens`), and `changed`: each item whose reply differs, with `embedded_reply`,
+`max_tokens`), `failed_embedded` and `failed_other` (errors in place of an answer), and `changed`: each item whose reply differs, with `embedded_reply`,
 `other_reply`, `embedded_score` and `other_score`.
 
 Qwen's own Q4_K_M GGUF of Qwen2.5-1.5B-Instruct shows the model a tool call with doubled braces.

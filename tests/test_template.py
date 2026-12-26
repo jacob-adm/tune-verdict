@@ -3,16 +3,20 @@
 calls, what is refused, and that no server is left running."""
 import json
 import os
+import signal
+import struct
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 try:
-    from fixtures import call
+    from fixtures import ROOT, call
 except ImportError:  # loaded by id from the repository root
-    from tests.fixtures import call
+    from tests.fixtures import ROOT, call
 from tune_verdict import evalset, template
 
 LIVE = [os.environ.get("TUNE_VERDICT_LLAMA_" + n) for n in ("GGUF", "TEMPLATE")]
@@ -22,10 +26,11 @@ LIVE = [os.environ.get("TUNE_VERDICT_LLAMA_" + n) for n in ("GGUF", "TEMPLATE")]
 SERVER = '''#!%s
 import json, os, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from tune_verdict.template import gguf_templates
 a = sys.argv
 def arg(n, d=None): return a[a.index(n) + 1] if n in a else d
 if "--chat-template-file" in a: t = open(arg("--chat-template-file")).read()
-else: t = open(arg("--model"), "rb").read()[4:].decode()
+else: t = gguf_templates(arg("--model"))["default"]
 with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps({"pid": os.getpid(), "env": sorted(k for k in os.environ if k.startswith("LLAMA_")), "asked": None}) + "\\n")
 if "BROKEN" in t: print("error: bad template"); sys.exit(3)
@@ -35,19 +40,33 @@ class H(BaseHTTPRequestHandler):
         d = json.dumps(body).encode(); self.send_response(code)
         self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d)
     def do_GET(self):
+        if self.path == "/props": return self.out(200, {"default_generation_settings": {"n_ctx": int(arg("--ctx-size"))}})
         self.out(200, {"data": [{"id": arg("--alias")}]})
     def do_POST(self):
         b = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/tokenize": return self.out(200, {"tokens": list(b["content"])})
         said = b["messages"][-1]["content"]
         if "REFUSE" in t and "no" in said: return self.out(500, {"error": {"message": "refused!"}})
-        if self.path == "/apply-template": return self.out(200, {"prompt": t.replace("SAME", "") + "\\n" + said})
+        if self.path == "/apply-template": return self.out(200, {"prompt": t.replace("SAME", "").replace("NOPARSE", "") + "\\n" + said})
+        if "FAIL" in t and "2" in said: return self.out(500, {"error": {"message": "cannot parse the call"}})
+        if "SLOW" in t: import time; time.sleep(60)
         with open(os.environ["FAKE_LOG"], "a") as f: f.write(json.dumps({"asked": said}) + "\\n")
-        if "tools" in b and "{{" not in t:
+        if "tools" in b and "{{" not in t and "NOPARSE" not in t:
             m = {"content": None, "tool_calls": [{"function": {"name": "timer", "arguments": json.dumps({"minutes": int(said.split()[-1])})}}]}
         else: m = {"content": "Paris" if "{{" not in t else "I cannot."}
         self.out(200, {"choices": [{"message": m, "finish_reason": "length" if "CUT" in t else "stop"}]})
 HTTPServer(("127.0.0.1", int(arg("--port"))), H).serve_forever()
 ''' % sys.executable
+
+def gguf(templates, version=3):
+    """A GGUF header: a token list, a number and the TEMPLATES by metadata key."""
+    def text(value):
+        return struct.pack("<Q", len(value.encode())) + value.encode()
+    rows = [text("tokens") + struct.pack("<IIQ", 9, 8, 2) + text("a") + text("bc"),
+            text("ids") + struct.pack("<IIQ3i", 9, 5, 3, 1, 2, 3), text("n") + struct.pack("<IQ", 10, 7)]
+    rows += [text(k) + struct.pack("<I", 8) + text(v) for k, v in templates.items()]
+    return b"GGUF" + struct.pack("<IQQ", version, 0, len(rows)) + b"".join(rows)
+
 
 TIMER = [{"type": "function", "function": {"name": "timer", "parameters": {"type": "object"}}}]
 
@@ -66,24 +85,26 @@ class TemplateTest(unittest.TestCase):
         self.server.write_text(SERVER, encoding="utf-8")
         self.server.chmod(0o755)
         self.log = self.dir / "log"
-        env = mock.patch.dict(os.environ, {"FAKE_LOG": str(self.log),
+        env = mock.patch.dict(os.environ, {"FAKE_LOG": str(self.log), "PYTHONPATH": ROOT,
                                            "LLAMA_ARG_CHAT_TEMPLATE": "chatml"})
         env.start()
         self.addCleanup(env.stop)
 
     def compare(self, embedded, other, items, *flags):
-        gguf, jinja, rows = self.dir / "m.gguf", self.dir / "o.jinja", self.dir / "e.jsonl"
-        gguf.write_bytes(b"GGUF" + embedded.encode())
+        model, jinja, rows = self.dir / "m.gguf", self.dir / "o.jinja", self.dir / "e.jsonl"
+        model.write_bytes(embedded if isinstance(embedded, bytes)
+                          else gguf({"tokenizer.chat_template": embedded}))
         jinja.write_text(other, encoding="utf-8")
         rows.write_text("".join(json.dumps(i) + "\n" for i in items), encoding="utf-8")
-        return call("template", str(gguf), "--against", str(jinja), "--eval", str(rows),
+        return call("template", str(model), "--against", str(jinja), "--eval", str(rows),
                     "--llama-server", str(self.server), *flags)
 
     def logged(self):
         return [json.loads(l) for l in self.log.read_text().splitlines()]
 
     def test_same_prompts_stop_without_scoring(self):
-        code, out, err = self.compare("x SAME", "x ", [tool_item(1)])
+        text = {"id": "a", "messages": [{"role": "user", "content": "hi"}], "answer": "Paris"}
+        code, out, err = self.compare("x SAME", "x ", [text])
         self.assertEqual(code, 0, err)
         self.assertIn("The prompts match", out)
         self.assertEqual([r for r in self.logged() if r["asked"]], [])
@@ -112,9 +133,9 @@ class TemplateTest(unittest.TestCase):
         no = {"id": "n", "messages": [{"role": "user", "content": "no"}], "answer": "Paris"}
         r = json.loads(self.compare("REFUSE", "REFUSE ", [yes, no], "--json")[1])
         self.assertEqual((r["refused_embedded"], r["refused_other"], r["prompts_differ"]), (1, 1, 1))
-        code, out, _ = self.compare("REFUSE", "REFUSE", [yes, no])
+        code, out, _ = self.compare("REFUSE", "REFUSE SAME", [yes, no])
         self.assertIn("The embedded template refuses 1 of the 2 items.", out)
-        code, _, err = self.compare("REFUSE", "REFUSE", [no])
+        code, _, err = self.compare("REFUSE", "REFUSE SAME", [no])
         self.assertEqual(code, 2)
         self.assertIn("both templates refuse every item", err)
         r = json.loads(self.compare("REFUSE", "ok", [no], "--json")[1])
@@ -145,13 +166,93 @@ class TemplateTest(unittest.TestCase):
         self.assertEqual((code, out), (2, ""))
         self.assertIn("error: bad template", err)
 
+    def test_the_same_prompt_can_still_read_tool_calls_differently(self):
+        items = [tool_item(i) for i in range(8)]
+        code, out, err = self.compare("x ", "x NOPARSE", items)
+        self.assertEqual(code, 1, err)
+        self.assertIn("The prompts match", out)
+        self.assertIn("Right: embedded 8, other 0 of 8", out)
+
+    def test_the_same_template_runs_nothing(self):
+        code, out, _ = self.compare("x\n", "x", [tool_item(1)])
+        self.assertEqual(code, 0)
+        self.assertIn("Nothing was run", out)
+        self.assertFalse(self.log.exists())
+
+    def test_a_gguf_without_a_template_is_refused(self):
+        code, _, err = self.compare(gguf({}), "x", [tool_item(1)])
+        self.assertEqual(code, 2)
+        self.assertIn("holds no chat template", err)
+
+    def test_one_failed_answer_does_not_lose_the_others(self):
+        code, out, _ = self.compare("a FAIL", "b", [tool_item(i) for i in range(1, 4)], "--json")
+        r = json.loads(out)
+        self.assertEqual((code, r["failed_embedded"], r["failed_other"]), (0, 1, 0))
+        self.assertEqual(r["better_in_other"], 1)
+        code, _, err = self.compare("a FAIL", "b FAIL", [tool_item(2)])
+        self.assertEqual(code, 2)
+        self.assertIn("answered no item", err)
+
+    def test_an_item_too_long_is_refused_before_any_is_asked(self):
+        long = tool_item(1)
+        long["messages"][0]["content"] = "x" * 300
+        code, _, err = self.compare("a", "b", [tool_item(2), long], "--ctx-size", "256")
+        self.assertEqual(code, 2)
+        self.assertIn("item t1: its prompt has 302 tokens and the context 256", err)
+        self.assertEqual([r for r in self.logged() if r["asked"]], [])
+
+    def test_a_proxy_is_not_used(self):
+        with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:1", "no_proxy": ""}):
+            self.assertEqual(self.compare("a", "b", [tool_item(1)])[0], 0)
+
+    def test_a_long_line_shows_its_difference(self):
+        shown = template._shown(["-" + "x" * 500 + "one", "+" + "x" * 500 + "two"])
+        self.assertIn("one", shown[0])
+        self.assertIn("two", shown[1])
+
+    def test_told_to_stop_it_stops_the_server_and_cleans_up(self):
+        self.compare("a", "a", [tool_item(1)])  # writes the files
+        (self.dir / "o.jinja").write_text("SLOW")
+        run = subprocess.Popen(
+            [sys.executable, "-m", "tune_verdict", "template", str(self.dir / "m.gguf"),
+             "--against", str(self.dir / "o.jinja"), "--eval", str(self.dir / "e.jsonl"),
+             "--llama-server", str(self.server)], cwd=ROOT, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, env=dict(os.environ, TMPDIR=str(self.dir)))
+        self.addCleanup(run.kill)
+        end = time.monotonic() + 30
+        while time.monotonic() < end and not (self.log.exists() and any(
+                r["asked"] for r in self.logged() if "pid" not in r)):
+            if self.log.exists() and len([r for r in self.logged() if "pid" in r]) == 2:
+                time.sleep(1)
+                break
+            time.sleep(0.1)
+        run.send_signal(signal.SIGTERM)
+        self.assertEqual(run.wait(20), 128 + signal.SIGTERM)
+        for r in self.logged():
+            if "pid" in r:
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(r["pid"], 0)
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.is_dir()], [])
+
+    def test_gguf_metadata(self):
+        path = self.dir / "m.gguf"
+        key = "tokenizer.chat_template"
+        path.write_bytes(gguf({key: "D", key + ".tool_use": "T"}))
+        self.assertEqual(template.gguf_templates(path), {"default": "D", "tool_use": "T"})
+        whole = path.read_bytes()
+        for bad in (whole[:-1], whole[:30], b"GGUF", b"x", gguf({}, version=1)):
+            path.write_bytes(bad)
+            with self.assertRaisesRegex(template.TemplateError, "not a GGUF file"):
+                template.gguf_templates(path)
+
     def test_refused_input(self):
         prompt = {"id": "p", "prompt": "x", "answer": "y"}
         self.assertIn("no chat template touches", self.compare("a", "b", [prompt])[2])
         self.assertIn("no chat template found", self.compare("a", " ", [tool_item(1)])[2])
         self.assertIn("not found", self.compare("a", "b", [tool_item(1)], "--llama-server",
                                                 str(self.dir / "none"))[2])
-        code, _, err = call("template", str(self.dir / "o.jinja"), "--against", "x", "--eval", "y")
+        code, _, err = call("template", str(self.dir / "o.jinja"), "--against", "x", "--eval",
+                            str(self.dir / "e.jsonl"))
         self.assertEqual(code, 2)
         self.assertIn("not a GGUF file", err)
 
@@ -161,14 +262,20 @@ class TemplateTest(unittest.TestCase):
         config = folder / "tokenizer_config.json"
         config.write_text(json.dumps({"chat_template": [
             {"name": "tool_use", "template": "T"}, {"name": "default", "template": "D"}]}))
-        self.assertEqual(template.read_template(folder), "D")
+        both = template.read_templates(folder)
+        self.assertEqual(both, {"tool_use": "T", "default": "D"})
+        text = {"id": "a", "messages": []}
+        self.assertEqual(template.choose(both, [text], "x"), "D")
+        self.assertEqual(template.choose(both, [tool_item(1)], "x"), "T")
+        with self.assertRaisesRegex(template.TemplateError, "separate eval files"):
+            template.choose(both, [text, tool_item(1)], "x")
         config.write_text(json.dumps({"chat_template": "C"}))
-        self.assertEqual(template.read_template(folder), "C")
+        self.assertEqual(template.read_templates(folder), {"default": "C"})
         (folder / "chat_template.jinja").write_text("J")
-        self.assertEqual(template.read_template(folder), "J")
+        self.assertEqual(template.read_templates(folder), {"default": "J"})
         config.write_text("[")
         with self.assertRaisesRegex(template.TemplateError, "not UTF-8 text holding JSON"):
-            template.read_template(config)
+            template.read_templates(config)
 
 
 class ToolItemsTest(unittest.TestCase):

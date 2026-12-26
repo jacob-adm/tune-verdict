@@ -57,8 +57,9 @@ servers) checks the served copy the same way; exit 1 means it is not the judged 
 
 When a GGUF does worse than its original model, above all at tool calls, `tune-verdict template
 GGUF --against TEMPLATE --eval eval.jsonl --json` tells whether its chat template is the cause.
-`prompts_differ` 0 means the prompts are the same: look elsewhere. Exit 1 means one template scores
-better beyond the noise. Exit 0 with `prompts_differ` above 0 does not show they are equally good.
+Exit 1 means one template scores better beyond the noise. `same_template` true, or `scored` false,
+means the template is not the cause for these items: look elsewhere. Exit 0 with `scored` true does
+not show the two are equally good.
 
 ## How to call it
 

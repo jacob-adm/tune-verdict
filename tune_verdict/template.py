@@ -4,14 +4,18 @@ original's template, and does that change the answers? Both are served by llama.
 llama-server, one after the other, so the prompts are the ones the model really gets."""
 import contextlib
 import difflib
+import itertools
 import json
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
+import threading
 import time
+import urllib.request
 from pathlib import Path
 
 from . import evalset, export, served
@@ -20,44 +24,118 @@ FORMAT = "tune-verdict-template/1"
 START = 600  # seconds for llama-server to load the model
 MAX_TEMPLATE = 4 * 1024 * 1024
 SIDES = ("embedded", "other")
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through a proxy
 
 
 class TemplateError(export.ExportError):
     """Input the command refuses, or a llama-server that does not run."""
 
 
-def read_template(path):
-    """The template text at PATH: a template file, or a model folder's chat_template.jinja,
+GGUF_SIZES = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+GGUF_STRING, GGUF_ARRAY = 8, 9
+GGUF_KEY = "tokenizer.chat_template"
+
+
+def gguf_templates(path):
+    """The chat templates in a GGUF's metadata, by name; the unnamed one is "default"."""
+    found = {}
+    try:
+        with open(path, "rb") as handle:
+            size = os.fstat(handle.fileno()).st_size
+
+            def take(count):
+                data = handle.read(count)
+                if len(data) != count:
+                    raise ValueError
+                return data
+
+            def number(count):
+                return int.from_bytes(take(count), "little")
+
+            def skip(count):
+                if count > size - handle.tell():
+                    raise ValueError
+                handle.seek(count, os.SEEK_CUR)
+
+            def pass_over(kind):
+                if kind == GGUF_STRING:
+                    skip(number(8))
+                elif kind == GGUF_ARRAY:
+                    inner, count = number(4), number(8)
+                    if inner in GGUF_SIZES:
+                        skip(GGUF_SIZES[inner] * count)
+                    else:
+                        for _ in range(count):
+                            pass_over(inner)
+                else:
+                    skip(GGUF_SIZES[kind])
+
+            if take(4) != b"GGUF" or number(4) not in (2, 3):
+                raise ValueError
+            number(8)  # tensors
+            for _ in range(number(8)):
+                length = number(8)
+                if length > 65535:
+                    raise ValueError
+                key, kind = take(length).decode("utf-8"), number(4)
+                if kind == GGUF_STRING and (key == GGUF_KEY or key.startswith(GGUF_KEY + ".")):
+                    length = number(8)
+                    if length > MAX_TEMPLATE:
+                        raise ValueError
+                    found[key[len(GGUF_KEY) + 1:] or "default"] = take(length).decode("utf-8")
+                else:
+                    pass_over(kind)
+    except OSError:
+        raise TemplateError("%s: cannot be read" % path)
+    except (ValueError, KeyError, RecursionError):
+        raise TemplateError("%s: not a GGUF file this command can read" % path)
+    return {name: text for name, text in found.items() if text.strip()}
+
+
+def read_templates(path):
+    """The templates at PATH, by name: a template file, or a model folder's chat_template.jinja,
     chat_template.json or tokenizer_config.json, in the order Transformers reads them."""
     path = Path(path)
     names = ("chat_template.jinja", "chat_template.json", "tokenizer_config.json")
-    if path.is_dir():
-        files = [path / n for n in names if (path / n).is_file()]
-    else:
-        files = [path]
+    files = [path / n for n in names if (path / n).is_file()] if path.is_dir() else [path]
     for file in files:
         try:
             with open(file, "rb") as handle:
                 data = handle.read(MAX_TEMPLATE + 1)
-            if len(data) > MAX_TEMPLATE:
-                raise TemplateError("%s: larger than %d MiB" % (file, MAX_TEMPLATE >> 20))
-            text = data.decode("utf-8")
-            if file.suffix == ".json":
-                found = json.loads(text)
-                text = found.get("chat_template") if isinstance(found, dict) else None
         except OSError:
             raise TemplateError("%s: cannot be read" % file)
-        except TemplateError:
-            raise
+        if len(data) > MAX_TEMPLATE:
+            raise TemplateError("%s: larger than %d MiB" % (file, MAX_TEMPLATE >> 20))
+        try:
+            found = data.decode("utf-8")
+            if file.suffix == ".json":
+                found = json.loads(found)
+                found = found.get("chat_template") if isinstance(found, dict) else None
         except ValueError:
             raise TemplateError("%s: not UTF-8 text%s" % (
                 file, " holding JSON" if file.suffix == ".json" else ""))
-        if isinstance(text, list):  # several named templates
-            text = next((t.get("template") for t in text
-                         if isinstance(t, dict) and t.get("name") == "default"), None)
-        if isinstance(text, str) and text.strip():
-            return text
+        if isinstance(found, list):  # several named templates
+            found = {t.get("name"): t.get("template") for t in found if isinstance(t, dict)}
+        else:
+            found = {"default": found}
+        found = {n: t for n, t in found.items() if isinstance(t, str) and t.strip()}
+        if found:
+            return found
     raise TemplateError("%s: no chat template found" % path)
+
+
+def choose(templates, items, path):
+    """The one template the ITEMS go through: tool_use, where there is one, when they have tools.
+    llama-server takes a single template from outside the GGUF, so a mix is refused."""
+    with_tools = sum(1 for i in items if "tools" in i)
+    if "tool_use" in templates and with_tools:
+        if with_tools < len(items) and "default" in templates:
+            raise TemplateError("%s has one template for items with tools and one for the others; "
+                                "put the two kinds of item in separate eval files" % path)
+        return templates["tool_use"]
+    if "default" not in templates:
+        raise TemplateError("%s: no default chat template" % path)
+    return templates["default"]
 
 
 def load_items(path, match):
@@ -79,11 +157,15 @@ class LlamaServer(served.OpenAI):
 
     label = "llama-server"
 
+    def _open(self, request):
+        return DIRECT.open(request, timeout=served.TIMEOUT)
+
     def __init__(self, program, gguf, ctx_size, folder, template=None):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         super().__init__("127.0.0.1:%d" % port)
+        self.room = None
         self.name = "tune-verdict-" + secrets.token_hex(8)
         self.log = Path(folder) / (self.name + ".log")
         argv = [program, "--model", str(gguf), "--host", "127.0.0.1", "--port", str(port),
@@ -154,8 +236,20 @@ class LlamaServer(served.OpenAI):
             raise TemplateError("llama-server gave no prompt; it is too old for this command")
         return text, None
 
+    def check_length(self, item, prompt):
+        """Refuse an item whose prompt leaves no room for an answer, before any is scored."""
+        room = (self._call(self.root + "/props").get("default_generation_settings") or {}).get(
+            "n_ctx") if self.room is None else self.room
+        self.room = room
+        used = len(self._call(self.root + "/tokenize", {
+            "content": prompt, "add_special": True, "parse_special": True}).get("tokens") or [])
+        if room and used >= room:
+            raise TemplateError("item %s: its prompt has %d tokens and the context %d; raise "
+                                "--ctx-size or leave the item out" % (item["id"], used, room))
+
     def ask(self, item, max_tokens):
-        """The greedy reply to ITEM: {"text", "calls", "cut"}."""
+        """The greedy reply to ITEM: {"text", "calls", "cut", "error"}. An error is the server's
+        reason for giving no reply, such as a tool call it could not read."""
         body = {"model": self.name, "messages": item["messages"], "temperature": 0, "seed": 0,
                 "max_tokens": max_tokens, "frequency_penalty": 0, "presence_penalty": 0,
                 "repeat_penalty": 1.0, "cache_prompt": False, "stream": False}
@@ -164,16 +258,16 @@ class LlamaServer(served.OpenAI):
         try:
             choice = served._first(self._call(self.url + "/chat/completions", body))
         except served.Refused as exc:
-            raise TemplateError("item %s: %s" % (item["id"], exc))
+            return {"text": "", "calls": [], "cut": False, "error": exc.reason}
         message = choice.get("message") or {}
         calls = [c.get("function") or {} for c in message.get("tool_calls") or []]
         return {"text": message.get("content") or "",
                 "calls": [{"name": c.get("name"), "arguments": c.get("arguments")} for c in calls],
-                "cut": choice.get("finish_reason") == "length"}
+                "cut": choice.get("finish_reason") == "length", "error": None}
 
 
 def _score(item, reply, match):
-    if reply is None:  # the template refused it, so the model never answered
+    if reply is None or reply["error"]:  # no answer
         return 0
     if "call" in item:
         return evalset.score_call(reply["calls"], item["call"])
@@ -187,22 +281,48 @@ def _diff(a, b):
     return [l for l in list(lines)[2:] if not l.startswith("@@")]
 
 
+@contextlib.contextmanager
+def _ending_cleanly():
+    """Turn SIGTERM and SIGHUP into an exception, so that llama-server and the temporary folder
+    do not outlive a command that is told to stop."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def leave(number, frame):
+        raise SystemExit(128 + number)
+
+    before = {n: signal.signal(n, leave) for n in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
 def compare(gguf, against, eval_path, match="exact", max_tokens=2048, ctx_size=8192,
             program=None, report=lambda line: None):
     """Returns the tune-verdict-template/1 object."""
-    if not Path(gguf).is_file():
-        raise TemplateError("%s: not a GGUF file" % gguf)
-    with open(gguf, "rb") as handle:
-        if handle.read(4) != b"GGUF":
-            raise TemplateError("%s: not a GGUF file" % gguf)
-    other = read_template(against)
     items = load_items(eval_path, match)
+    embedded = gguf_templates(gguf)
+    if not embedded:
+        raise TemplateError("%s holds no chat template, so llama-server uses a built-in one that "
+                            "may not suit the model; serve it with --chat-template-file" % gguf)
+    other = choose(read_templates(against), items, against)
+    result = {"format": FORMAT, "gguf": str(gguf), "against": str(against),
+              "eval": str(eval_path), "match": match, "max_tokens": max_tokens,
+              "ctx_size": ctx_size, "items": len(items), "same_template": False,
+              "prompts_differ": 0, "refused_embedded": 0, "refused_other": 0,
+              "first_difference": None, "scored": False, "differs": False}
+    if {t.rstrip("\n") for t in embedded.values()} == {other.rstrip("\n")}:
+        return dict(result, same_template=True)
     found = shutil.which(program or "llama-server")
     if not found:
         raise TemplateError("%s not found; install llama.cpp or give --llama-server PATH"
                             % (program or "llama-server"))
     replies = {}
-    with tempfile.TemporaryDirectory(prefix="tune-verdict-") as folder:
+    with _ending_cleanly(), tempfile.TemporaryDirectory(
+            prefix="tune-verdict-") as folder:
         @contextlib.contextmanager
         def serving(side):
             server = LlamaServer(found, gguf, ctx_size, folder,
@@ -226,32 +346,39 @@ def compare(gguf, against, eval_path, match="exact", max_tokens=2048, ctx_size=8
             differ = [i["id"] for i in items if i["id"] not in both
                       and prompts["embedded"][i["id"]][0] != prompts["other"][i["id"]][0]]
 
+            # The server also reads tool calls out of a reply by the template, so the same prompt
+            # does not mean the same result for an item with tools: those are always scored.
+            twice = [i for i in items if i["id"] in set(differ)
+                     or "tools" in i and i["id"] not in both]
+            for item in items if twice else []:
+                for side in SIDES:
+                    if prompts[side][item["id"]][0] is not None:
+                        server.check_length(item, prompts[side][item["id"]][0])
+
             def answer(side, wanted):
                 report("Scoring %d items with the %s template." % (len(wanted), side))
                 return {i["id"]: None if prompts[side][i["id"]][0] is None
                         else server.ask(i, max_tokens) for i in wanted}
 
-            if differ:
+            if twice:
                 replies["other"] = answer("other", items)
-        if differ:
-            # The same prompt gives the same greedy answer, so only the others are asked again.
-            changed = set(differ)
+        if twice:
             with serving("embedded") as server:
-                replies["embedded"] = dict(replies["other"], **answer(
-                    "embedded", [i for i in items if i["id"] in changed]))
-    result = {"format": FORMAT, "gguf": str(gguf), "against": str(against),
-              "eval": str(eval_path), "match": match, "max_tokens": max_tokens,
-              "ctx_size": ctx_size, "items": len(items), "prompts_differ": len(differ),
-              "refused_embedded": len(refused["embedded"]), "refused_other": len(refused["other"]),
-              "first_difference": None, "scored": bool(differ), "differs": False}
-    if not differ:
+                replies["embedded"] = dict(replies["other"], **answer("embedded", twice))
+    result.update({"prompts_differ": len(differ), "refused_embedded": len(refused["embedded"]),
+                   "refused_other": len(refused["other"]), "scored": bool(twice)})
+    if differ:
+        first = differ[0]
+        a, b = (prompts[s][first] for s in SIDES)
+        result["first_difference"] = {
+            "id": first, "embedded_prompt": a[0], "other_prompt": b[0],
+            "embedded_refusal": a[1], "other_refusal": b[1],
+            "lines": _diff(a[0], b[0]) if None not in (a[0], b[0]) else []}
+    if not twice:
         return result
-    first = differ[0]
-    a, b = (prompts[s][first] for s in SIDES)
-    result["first_difference"] = {
-        "id": first, "embedded_prompt": a[0], "other_prompt": b[0],
-        "embedded_refusal": a[1], "other_refusal": b[1],
-        "lines": _diff(a[0], b[0]) if None not in (a[0], b[0]) else []}
+    answered = [r for s in SIDES for r in replies[s].values() if r]
+    if all(r["error"] for r in answered):
+        raise TemplateError("llama-server answered no item: %s" % json.dumps(answered[0]["error"]))
     scores = {s: {i["id"]: _score(i, replies[s][i["id"]], match) for i in items} for s in SIDES}
     texts = {s: {i: json.dumps(r, sort_keys=True) for i, r in replies[s].items()} for s in SIDES}
     paired = export.compare(scores["embedded"], scores["other"], texts["embedded"],
@@ -261,10 +388,11 @@ def compare(gguf, against, eval_path, match="exact", max_tokens=2048, ctx_size=8
     result.update(paired)
     for s in SIDES:
         result["cut_" + s] = sum(1 for r in replies[s].values() if r and r["cut"])
+        result["failed_" + s] = sum(1 for r in replies[s].values() if r and r["error"])
     result["changed"] = [
         {"id": i, "embedded_reply": replies["embedded"][i], "other_reply": replies["other"][i],
          "embedded_score": scores["embedded"][i], "other_score": scores["other"][i]}
-        for i in differ if texts["embedded"][i] != texts["other"][i]]
+        for i in texts["other"] if texts["embedded"][i] != texts["other"][i]]
     return result
 
 
@@ -273,9 +401,28 @@ def _short(value, size=160):
     return text if len(text) <= size else text[:size] + "..."
 
 
+def _shown(lines):
+    """Differing lines for the report. A long line starts shortly before its first difference from
+    the line it is paired with, so that the difference is in view."""
+    marked = {s: [l[1:] for l in lines if l[0] == s] for s in "-+"}
+    seen, out = {"-": 0, "+": 0}, []
+    for line in lines:
+        sign, text = line[0], line[1:]
+        pair = marked["+" if sign == "-" else "-"]
+        start = 0
+        if len(text) > 120 and seen[sign] < len(pair):
+            alike = itertools.takewhile(lambda p: p[0] == p[1], zip(text, pair[seen[sign]]))
+            start = max(0, sum(1 for _ in alike) - 40)
+        seen[sign] += 1
+        out.append("  %s %s%s" % (sign, "..." if start else "", _short(text[start:])))
+    return out
+
+
 def _said(reply):
     if reply is None:
         return "refused by the template"
+    if reply["error"]:
+        return "no answer, " + _short(reply["error"])
     return "calls " + _short(reply["calls"]) if reply["calls"] else _short(reply["text"])
 
 
@@ -288,25 +435,36 @@ def render(result):
         if result["refused_" + side]:
             lines.append("The %s template refuses %d of the %d items." % (
                 side, result["refused_" + side], n))
+    if result["same_template"]:
+        return "The chat template in %s is the one in %s. Nothing was run.\n" % (
+            result["gguf"], result["against"])
     if not result["prompts_differ"]:
-        lines.append("The prompts match on every item both templates accept, so the answers were "
-                     "not scored.")
-        return "\n".join(lines) + "\n"
-    first = result["first_difference"]
-    lines.append("The prompts differ on %d of %d items. First, item %s (- embedded, + other):" % (
-        result["prompts_differ"], n, first["id"]))
-    for side in SIDES:
-        if first[side + "_refusal"]:
-            lines.append("  the %s template refuses it: %s" % (side,
-                                                               _short(first[side + "_refusal"])))
-    lines += ["  %s %s" % (l[0], _short(l[1:])) for l in first["lines"][:10]]
-    if len(first["lines"]) > 10:
-        lines.append("  and %d more lines (--json has both prompts)." % (len(first["lines"]) - 10))
+        lines.append("The prompts match on every item both templates accept.")
+        if not result["scored"]:
+            lines.append("The answers were not scored.")
+            return "\n".join(lines) + "\n"
+        lines.append("Items with tools were scored all the same: llama-server also reads tool "
+                     "calls by the template.")
+    else:
+        first = result["first_difference"]
+        lines.append("The prompts differ on %d of %d items. First, item %s (- embedded, + other):"
+                     % (result["prompts_differ"], n, first["id"]))
+        for side in SIDES:
+            if first[side + "_refusal"]:
+                lines.append("  the %s template refuses it: %s" % (
+                    side, _short(first[side + "_refusal"])))
+        lines += _shown(first["lines"])[:10]
+        if len(first["lines"]) > 10:
+            lines.append("  and %d more lines (--json has both prompts)."
+                         % (len(first["lines"]) - 10))
     lines.append("Right: embedded %d, other %d of %d. Better with the embedded template on %d "
                  "items, with the other on %d; %s p = %.3g." % (
                      round(result["score_embedded"] * n), round(result["score_other"] * n), n,
                      result["better_in_embedded"], result["better_in_other"], result["test"],
                      result["p"]))
+    if result["failed_embedded"] or result["failed_other"]:
+        lines.append("No answer from llama-server, counted as wrong: embedded %d, other %d."
+                     % (result["failed_embedded"], result["failed_other"]))
     if result["cut_embedded"] or result["cut_other"]:
         lines.append("Cut off at %d tokens: embedded %d, other %d. Raise --max-tokens if the "
                      "answers were not finished." % (result["max_tokens"], result["cut_embedded"],
