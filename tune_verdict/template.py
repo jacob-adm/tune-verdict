@@ -93,11 +93,16 @@ def gguf_templates(path):
 
 
 def read_templates(path):
-    """The templates at PATH, by name: a template file, or a model folder's chat_template.jinja,
-    chat_template.json or tokenizer_config.json, in the order Transformers reads them."""
+    """The templates at PATH, by name: a template file, or a model folder's chat_template.jinja
+    (with additional_chat_templates/NAME.jinja), chat_template.json or tokenizer_config.json, in
+    the order Transformers reads them."""
     path = Path(path)
     names = ("chat_template.jinja", "chat_template.json", "tokenizer_config.json")
     files = [path / n for n in names if (path / n).is_file()] if path.is_dir() else [path]
+    if path.is_dir() and files and files[0].name == names[0]:
+        named = path / "additional_chat_templates"
+        found = {f.stem: read_templates(f)["default"] for f in sorted(named.glob("*.jinja"))}
+        return dict(found, **read_templates(files[0]))
     for file in files:
         try:
             with open(file, "rb") as handle:
@@ -115,7 +120,8 @@ def read_templates(path):
             raise TemplateError("%s: not UTF-8 text%s" % (
                 file, " holding JSON" if file.suffix == ".json" else ""))
         if isinstance(found, list):  # several named templates
-            found = {t.get("name"): t.get("template") for t in found if isinstance(t, dict)}
+            found = {t.get("name"): t.get("template") for t in found
+                     if isinstance(t, dict) and isinstance(t.get("name"), str)}
         else:
             found = {"default": found}
         found = {n: t for n, t in found.items() if isinstance(t, str) and t.strip()}
@@ -276,9 +282,9 @@ def _score(item, reply, match):
 
 def _diff(a, b):
     """The lines that differ between two prompts, - for the embedded template and + for the
-    other."""
+    other, each block under its @@ line."""
     lines = difflib.unified_diff(a.split("\n"), b.split("\n"), lineterm="", n=0)
-    return [l for l in list(lines)[2:] if not l.startswith("@@")]
+    return list(lines)[2:]
 
 
 @contextlib.contextmanager
@@ -292,7 +298,9 @@ def _ending_cleanly():
     def leave(number, frame):
         raise SystemExit(128 + number)
 
-    before = {n: signal.signal(n, leave) for n in (signal.SIGTERM, signal.SIGHUP)}
+    # A signal that is ignored stays ignored: that is how nohup keeps a command running.
+    before = {n: signal.signal(n, leave) for n in (signal.SIGTERM, signal.SIGHUP)
+              if signal.getsignal(n) == signal.SIG_DFL}
     try:
         yield
     finally:
@@ -401,20 +409,25 @@ def _short(value, size=160):
     return text if len(text) <= size else text[:size] + "..."
 
 
+def _alike(a, b):
+    return sum(1 for _ in itertools.takewhile(lambda p: p[0] == p[1], zip(a, b)))
+
+
 def _shown(lines):
-    """Differing lines for the report. A long line starts shortly before its first difference from
-    the line it is paired with, so that the difference is in view."""
-    marked = {s: [l[1:] for l in lines if l[0] == s] for s in "-+"}
-    seen, out = {"-": 0, "+": 0}, []
-    for line in lines:
-        sign, text = line[0], line[1:]
-        pair = marked["+" if sign == "-" else "-"]
-        start = 0
-        if len(text) > 120 and seen[sign] < len(pair):
-            alike = itertools.takewhile(lambda p: p[0] == p[1], zip(text, pair[seen[sign]]))
-            start = max(0, sum(1 for _ in alike) - 40)
-        seen[sign] += 1
-        out.append("  %s %s%s" % (sign, "..." if start else "", _short(text[start:])))
+    """Differing lines for the report. A long line starts shortly before the point where it
+    leaves the most similar line of the other side in its block, so the difference is in view."""
+    out, block = [], []
+    for line in lines + ["@@"]:
+        if not line.startswith("@@"):
+            block.append((line[0], line[1:]))
+            continue
+        for sign, text in block:
+            start = 0
+            if len(text) > 120:
+                start = max([_alike(text, t) for s, t in block if s != sign] or [0]) - 40
+            out.append("  %s %s%s" % (sign, "..." if start > 0 else "",
+                                      _short(text[max(0, start):])))
+        block = []
     return out
 
 
@@ -453,10 +466,11 @@ def render(result):
             if first[side + "_refusal"]:
                 lines.append("  the %s template refuses it: %s" % (
                     side, _short(first[side + "_refusal"])))
-        lines += _shown(first["lines"])[:10]
-        if len(first["lines"]) > 10:
+        shown = _shown(first["lines"])
+        lines += shown[:10]
+        if len(shown) > 10:
             lines.append("  and %d more lines (--json has both prompts)."
-                         % (len(first["lines"]) - 10))
+                         % (len(shown) - 10))
     lines.append("Right: embedded %d, other %d of %d. Better with the embedded template on %d "
                  "items, with the other on %d; %s p = %.3g." % (
                      round(result["score_embedded"] * n), round(result["score_other"] * n), n,
@@ -466,9 +480,10 @@ def render(result):
         lines.append("No answer from llama-server, counted as wrong: embedded %d, other %d."
                      % (result["failed_embedded"], result["failed_other"]))
     if result["cut_embedded"] or result["cut_other"]:
-        lines.append("Cut off at %d tokens: embedded %d, other %d. Raise --max-tokens if the "
-                     "answers were not finished." % (result["max_tokens"], result["cut_embedded"],
-                                                     result["cut_other"]))
+        lines.append("Cut off before the end: embedded %d, other %d. Raise --max-tokens (%d), or "
+                     "--ctx-size (%d) when the prompt and the answer fill it." % (
+                         result["cut_embedded"], result["cut_other"], result["max_tokens"],
+                         result["ctx_size"]))
     if not result["differs"]:
         lines.append("No difference in score beyond the noise. That does not show the templates "
                      "are equally good; more items may separate them.")

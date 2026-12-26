@@ -472,7 +472,7 @@ items with both, and compares them item by item.
 | Argument | Meaning |
 |:--|:--|
 | `GGUF` | A local GGUF file. |
-| `--against TEMPLATE` | A chat template file, or a model folder: its `chat_template.jinja`, `chat_template.json` or `tokenizer_config.json`, in that order. Of several named templates, `tool_use` when the items have `tools`, else `default`; a file that mixes both kinds of item is then refused. |
+| `--against TEMPLATE` | A chat template file, or a model folder: its `chat_template.jinja` (with `additional_chat_templates`), `chat_template.json` or `tokenizer_config.json`, in that order. Of several named templates, `tool_use` when the items have `tools`, else `default`; a file that mixes both kinds of item is then refused. |
 | `--eval FILE` | The eval file. Every item needs `messages`; items may have `tools`. |
 | `--match` | `exact`, `contains` or `json`, as for `run`. Default `exact`. Items with a `call` do not use it. |
 | `--max-tokens` | Tokens for one answer, any reasoning included. Default 2048. |
@@ -507,8 +507,8 @@ The object has `gguf`, `against`, `eval`, `match`, `max_tokens`, `ctx_size`, `it
 `embedded_prompt`, `other_prompt`, `embedded_refusal`, `other_refusal` and the differing
 `lines`), `scored` and `differs`. When the items were scored it also has `score_embedded`,
 `score_other`, `better_in_embedded`, `better_in_other`, `identical_answers` of
-`answers_compared`, `test`, `p`, `alpha`, `cut_embedded` and `cut_other` (answers that reached
-`max_tokens`), `failed_embedded` and `failed_other` (errors in place of an answer), and `changed`: each item whose reply differs, with `embedded_reply`,
+`answers_compared`, `test`, `p`, `alpha`, `cut_embedded` and `cut_other` (answers cut
+off by `max_tokens` or a full context), `failed_embedded` and `failed_other` (errors in place of an answer), and `changed`: each item whose reply differs, with `embedded_reply`,
 `other_reply`, `embedded_score` and `other_score`.
 
 Qwen's own Q4_K_M GGUF of Qwen2.5-1.5B-Instruct shows the model a tool call with doubled braces.

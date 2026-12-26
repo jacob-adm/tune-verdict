@@ -114,7 +114,8 @@ class TemplateTest(unittest.TestCase):
                                       [tool_item(i) for i in range(8)], "--json")
         self.assertEqual(code, 1, err)
         r = json.loads(out)
-        self.assertEqual(r["first_difference"]["lines"], ['-call {{"name"}}', '+call {"name"}'])
+        self.assertEqual(r["first_difference"]["lines"][1:],
+                         ['-call {{"name"}}', '+call {"name"}'])
         self.assertEqual((r["prompts_differ"], r["score_embedded"], r["score_other"]), (8, 0, 1))
         self.assertEqual((r["better_in_embedded"], r["better_in_other"]), (0, 8))
         self.assertAlmostEqual(r["p"], 2 / 2 ** 8)
@@ -125,7 +126,7 @@ class TemplateTest(unittest.TestCase):
             {"id": "a", "messages": [{"role": "user", "content": "capital?"}], "answer": "Paris"}])
         self.assertEqual(code, 0)
         for text in ("Right: embedded 0, other 1 of 1", "No difference in score beyond the noise",
-                     "Cut off at 2048 tokens: embedded 1, other 0", '- "{{ CUT"'):
+                     "Cut off before the end: embedded 1, other 0. Raise --max-tokens (2048)", '- "{{ CUT"'):
             self.assertIn(text, out)
 
     def test_refused_items_count_as_wrong_and_shared_refusals_are_told(self):
@@ -209,6 +210,19 @@ class TemplateTest(unittest.TestCase):
         shown = template._shown(["-" + "x" * 500 + "one", "+" + "x" * 500 + "two"])
         self.assertIn("one", shown[0])
         self.assertIn("two", shown[1])
+        # An extra line on one side does not pair the long lines wrongly.
+        shown = template._shown(template._diff("date\n" + "x" * 500 + "one", "x" * 500 + "two"))
+        self.assertEqual(len(shown), 3)
+        self.assertIn("one", shown[1])
+        self.assertIn("two", shown[2])
+
+    def test_an_ignored_hangup_stays_ignored(self):
+        before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGHUP, before)
+        with template._ending_cleanly():
+            self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+            self.assertNotEqual(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
+        self.assertEqual(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
 
     def test_told_to_stop_it_stops_the_server_and_cleans_up(self):
         self.compare("a", "a", [tool_item(1)])  # writes the files
@@ -273,6 +287,13 @@ class TemplateTest(unittest.TestCase):
         self.assertEqual(template.read_templates(folder), {"default": "C"})
         (folder / "chat_template.jinja").write_text("J")
         self.assertEqual(template.read_templates(folder), {"default": "J"})
+        named = folder / "additional_chat_templates"
+        named.mkdir()
+        (named / "tool_use.jinja").write_text("T")
+        self.assertEqual(template.read_templates(folder), {"default": "J", "tool_use": "T"})
+        config.write_text(json.dumps({"chat_template": [{"name": ["x"], "template": "T"}]}))
+        with self.assertRaisesRegex(template.TemplateError, "no chat template found"):
+            template.read_templates(config)
         config.write_text("[")
         with self.assertRaisesRegex(template.TemplateError, "not UTF-8 text holding JSON"):
             template.read_templates(config)
@@ -317,7 +338,7 @@ class LiveTest(unittest.TestCase):
             path.write_text(json.dumps(tool_item(5)), encoding="utf-8")
             r = template.compare(LIVE[0], LIVE[1], path, max_tokens=200)
         self.assertEqual(r["prompts_differ"], 1)
-        self.assertIn('-{{"name"', r["first_difference"]["lines"][0])
+        self.assertIn('-{{"name"', r["first_difference"]["lines"][1])
 
 
 if __name__ == "__main__":
