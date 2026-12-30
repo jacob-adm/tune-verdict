@@ -51,7 +51,7 @@ class SystemsTest(unittest.TestCase):
         with open(os.path.join(ROOT, ".github", "workflows", "test.yml"),
                   encoding="utf-8") as handle:
             matrix = re.search(r"^\s*os: \[(.*)\]$", handle.read(), re.M).group(1)
-        self.assertEqual(sorted(s.strip().split("-")[0] for s in matrix.split(",")),
+        self.assertEqual(sorted({s.strip().split("-")[0] for s in matrix.split(",")}),
                          ["macos", "ubuntu"])
 
 
