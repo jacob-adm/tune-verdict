@@ -22,6 +22,7 @@ tune-verdict verdict [--json] [--base FILE] [--alpha A] RUN_FILE...
        tune-verdict compare RUN_OR_SWEEP --eval FILE (--ollama|--openai) MODEL [--host H] [--json]
        tune-verdict plan (--eval FILE | --items N) [--changed P1,P2...] [--runs K] [--gain G] [--json]
        tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
+       tune-verdict changes [--metric NAME] [--alpha A] [--json] ORIGINAL CHANGE...
        tune-verdict --version"""
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -314,11 +315,27 @@ def parser():
                    help="the llama-server program (default: the one on PATH)")
     t.add_argument("--json", action="store_true",
                    help="print the tune-verdict-template/1 object")
+    h = sub.add_parser(
+        "changes", usage=USAGE.splitlines()[10].strip(),
+        help="say which changes to a prompt, model or app beat the original, from repeated runs",
+        description="Compare every change with the original over repeated runs of each. Give one "
+                    "folder per version, holding one results file per repeat: a test run saved "
+                    "by DeepEval, or a tune-verdict-run/1 file. Each change is better, worse or "
+                    "can't tell, corrected for the number of changes. Exits 0 when at least one "
+                    "change is better, 1 when none is, 2 on an error.")
+    h.add_argument("original", metavar="ORIGINAL", help="the original's folder")
+    h.add_argument("changes", metavar="CHANGE", nargs="+", help="a change's folder")
+    h.add_argument("--metric", metavar="NAME",
+                   help="the DeepEval metric to judge; needed when the files hold several")
+    h.add_argument("--alpha", type=_alpha, default=0.05,
+                   help="significance level for the comparisons together (default 0.05)")
+    h.add_argument("--json", action="store_true",
+                   help="print the tune-verdict-changes/1 object")
     return p
 
 
-def load_run(path):
-    """One run file, checked; raises InputError naming the file."""
+def read_json(path):
+    """The JSON in a results file; raises InputError naming the file."""
     try:
         with open(path, "rb") as handle:
             data = handle.read(MAX_BYTES + 1)
@@ -327,10 +344,14 @@ def load_run(path):
     if len(data) > MAX_BYTES:
         raise InputError("%s: larger than %d MiB" % (path, MAX_BYTES // (1024 * 1024)))
     try:
-        obj = json.loads(data.decode("utf-8"))
+        return json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         raise InputError("%s: not JSON" % path)
-    return parse_run(obj, path)
+
+
+def load_run(path):
+    """One run file, checked; raises InputError naming the file."""
+    return parse_run(read_json(path), path)
 
 
 def _p(value):
@@ -469,6 +490,17 @@ def main(argv=None, stdout=None, stderr=None):
         stdout.write(json.dumps(result, indent=1) + "\n" if args.json
                      else template.render(result))
         return 1 if result["differs"] else 0
+    if args.command == "changes":
+        from . import changes
+        try:
+            result = changes.judge([changes.load(f, read_json, args.metric)
+                                    for f in [args.original] + args.changes], args.alpha)
+        except InputError as exc:
+            stderr.write("tune-verdict: %s\n" % exc)
+            return 2
+        stdout.write(json.dumps(result, indent=1) + "\n" if args.json
+                     else changes.render(result))
+        return 0 if result["better"] else 1
     if args.command == "mcp":
         from . import mcp
         mcp.serve(mcp.Server(), sys.stdin, stdout)

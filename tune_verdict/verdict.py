@@ -57,7 +57,8 @@ def _value(v):
     return v if isinstance(v, str) else json.dumps(v)
 
 
-def _item_p(a, b, seed):
+def item_p(a, b, seed=0):
+    """The paired test on two versions' item scores: McNemar for pass/fail, else permutation."""
     if all(x in (0, 1) for x in a + b):
         return stats.mcnemar(a, b)[0]
     return stats.grouped_flip([x - y for x, y in zip(a, b)], seed=seed)
@@ -108,7 +109,7 @@ def _settings(runs, table, vec, base, alpha, seed, stopped):
     others = [t for t in rows if t is not best]
     for t in others:
         seeds_p = stats.split_test(best["_scores"], t["_scores"], seed=seed)
-        items_p = _item_p(best["_mean"], t["_mean"], seed)
+        items_p = item_p(best["_mean"], t["_mean"], seed)
         t["vs_best"] = {"p": max(seeds_p, items_p), "p_seeds": seeds_p, "p_items": items_p}
     for t, worse in zip(others, stats.holm([t["vs_best"]["p"] for t in others], alpha)):
         t["status"] = "worse" if worse else "tied"
@@ -127,7 +128,7 @@ def _settings(runs, table, vec, base, alpha, seed, stopped):
         base_score = sum(vec[base["run"]]) / n
         for t in rows:
             seeds_p = stats.sign_test([x - base_score for x in t["_scores"]])
-            items_p = _item_p(t["_mean"], vec[base["run"]], seed)
+            items_p = item_p(t["_mean"], vec[base["run"]], seed)
             t["vs_base"] = {"p": max(seeds_p, items_p), "p_seeds": seeds_p, "p_items": items_p}
         for t, sig in zip(rows, stats.holm([t["vs_base"]["p"] for t in rows], alpha)):
             t["vs_base"]["result"] = ("same" if not sig else

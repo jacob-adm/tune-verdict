@@ -515,6 +515,56 @@ Qwen's own Q4_K_M GGUF of Qwen2.5-1.5B-Instruct shows the model a tool call with
 On 154 tool requests it made the right call on 134, and on 142 with the original model's
 template (p = 0.008). All 8 were requests to one of the four tools.
 
+## tune-verdict changes
+
+```
+tune-verdict changes [--metric NAME] [--alpha A] [--json] ORIGINAL CHANGE...
+```
+
+Says which changes to a prompt, a model or an app beat the original. Give one folder per version,
+the original first; every `.json` file in a folder is one repeat of that version on the same
+items. The folder's name is the version's name. Run every version at least 3 times.
+
+| Argument | Meaning |
+|:--|:--|
+| `ORIGINAL` | The original's folder. |
+| `CHANGE` | A change's folder; one or more. |
+| `--metric NAME` | The DeepEval metric to judge. Needed when the files hold several. |
+| `--alpha A` | Significance level for the comparisons together, 0.0001 to 0.2. Default 0.05. |
+| `--json` | Print one `tune-verdict-changes/1` object instead of text. |
+
+Exit codes: 0 when at least one change is better, 1 when none is, 2 on an error.
+
+**From DeepEval.** Give each version its own results folder and evaluate it several times:
+
+```python
+for repeat in range(6):
+    evaluate(test_cases(prompt), metrics=[metric],
+             display_config=DisplayConfig(results_folder="results/short"))
+```
+
+Then `tune-verdict changes results/original results/short`. Generate new answers for every repeat,
+or the repeats show only the judge's noise. Test cases are matched by their `input`, which must be
+different for each. A test case without a score for the metric, and conversational test cases, are
+refused. Read with the files DeepEval 4.3.7 saves. A folder can hold
+`tune-verdict-run/1` files instead ([The run file](#the-run-file)).
+
+**The test.** Each item's scores are averaged over a version's repeats and compared with the
+original's. The noise of the gap is the noise between items, plus whatever the runs of one version
+move together beyond what items varying on their own explain. `p` is Student's t on that noise with
+Satterthwaite's degrees of freedom, or the paired test `verdict` uses (exact McNemar for pass/fail,
+else a permutation test) when that gives the larger p, as it does with very few items. With one
+repeat of a version only the paired test runs. Holm's correction covers the changes together.
+
+| Field | Meaning |
+|:--|:--|
+| `format` | `tune-verdict-changes/1`. |
+| `items`, `metric`, `alpha` | Items compared, the DeepEval metric or null, the significance level. |
+| `original` | `name`, `repeats`, `score` (mean) and `spread` (lowest and highest run). |
+| `changes` | One entry per change: those fields, `difference` (its score less the original's), `p`, `shift` (the share of the noise from whole runs moving together, 0 to 1; null with one repeat) and `result`: `better`, `worse` or `can't tell`. |
+| `better` | The names of the changes that are better. Matches exit code 0 when not empty. |
+| `notes` | The correction applied, and what too few repeats leave open. |
+
 ## The eval file
 
 One JSON object per line:

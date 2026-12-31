@@ -37,6 +37,11 @@
   follows from another, such as `lora_alpha` from the rank, shows as one more knob that
   differs.
 
+- `changes` assumes that a version's runs vary around their mean without rare extremes, which
+  `settings` does not. Judge training runs that can blow up with `settings`. With 2 repeats it can
+  miss a strong shift of whole runs; the notes say so. It treats the repeats of a version as
+  independent: copies of one file are not repeats.
+
 ## The MLX engine
 
 - A run repeats exactly with the same knobs, seed, machine and library versions: two runs gave
