@@ -599,7 +599,7 @@ def run():
     # Windows reads and writes pipes in an older encoding; MCP messages are UTF-8. A character the
     # terminal cannot show is written as its number, so it never ends a command.
     if sys.stdin is not None:
-        sys.stdin.reconfigure(encoding="utf-8")
+        sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
     if sys.stdout is not None:
         sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())

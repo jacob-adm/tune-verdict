@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 try:
     from fixtures import ROOT, call
@@ -57,6 +58,30 @@ class Scratch(unittest.TestCase):
         self.dir = tempfile.mkdtemp(prefix="tune-verdict-mcp-")
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.server = mcp.Server()
+
+
+class EncodingTest(Scratch):
+
+    def test_a_byte_that_is_not_utf8_ends_only_its_own_message(self):
+        ping = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "ping",
+                           "params": {"_meta": MODERN}}).encode()
+        for locale in ("C", "C.UTF-8", "en_US.UTF-8"):
+            run = subprocess.run([sys.executable, "-m", "tune_verdict", "mcp"], cwd=ROOT,
+                                 input=b'{"id": 1, "x": "\xff"}\n' + ping + b"\n",
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 env=dict(os.environ, LC_ALL=locale))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(json.loads(run.stdout.splitlines()[-1])["id"], 7)
+
+    def test_the_log_of_a_failed_process_keeps_its_letters(self):
+        out = os.path.realpath(os.path.join(self.dir, "export"))
+        missing = os.path.join(self.dir, "Jos\u00e9")
+        with unittest.mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252"}):
+            self.server._start(["export", "--json", "--eval=" + EVAL, "--out=" + out, "--",
+                                missing], out, "export")
+        self.server.sweeps[out]["process"].wait(60)
+        found = tool(self.server, "export_status", {"out": out})["structuredContent"]
+        self.assertIn("Jos\u00e9", "\n".join(found["process"]["log_tail"]))
 
 
 class LegacyEraTest(unittest.TestCase):

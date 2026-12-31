@@ -445,7 +445,7 @@ class Server:
     def _start(self, argv, out, kind):
         """Run `tune-verdict ARGV` in the background in its own session, logged to a file."""
         handle, log = tempfile.mkstemp(prefix="tune-verdict-%s-" % kind, suffix=".log")
-        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")  # the log's
         package_root = str(Path(__file__).resolve().parent.parent)
         env["PYTHONPATH"] = os.pathsep.join(p for p in (package_root, env.get("PYTHONPATH")) if p)
         with os.fdopen(handle, "w") as stderr:
