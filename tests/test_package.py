@@ -47,12 +47,13 @@ class SystemsTest(unittest.TestCase):
         with open(os.path.join(ROOT, "pyproject.toml"), "rb") as handle:
             classifiers = tomllib.load(handle)["project"]["classifiers"]
         self.assertEqual(sorted(c for c in classifiers if c.startswith("Operating System ::")),
-                         ["Operating System :: MacOS", "Operating System :: POSIX :: Linux"])
+                         ["Operating System :: MacOS", "Operating System :: Microsoft :: Windows",
+                          "Operating System :: POSIX :: Linux"])
         with open(os.path.join(ROOT, ".github", "workflows", "test.yml"),
                   encoding="utf-8") as handle:
             matrix = re.search(r"^\s*os: \[(.*)\]$", handle.read(), re.M).group(1)
         self.assertEqual(sorted({s.strip().split("-")[0] for s in matrix.split(",")}),
-                         ["macos", "ubuntu"])
+                         ["macos", "ubuntu", "windows"])
 
 
 class WorkflowsTest(unittest.TestCase):
@@ -79,8 +80,8 @@ class WorkflowsTest(unittest.TestCase):
                       live)
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
             readme = " ".join(handle.read().split())
-        self.assertIn("CI trains a real model with PyTorch on Linux on the CPU on every change and once a "
-                      "week. CUDA and the Apple GPU have not been tested.", readme)
+        self.assertIn("CI trains a real model with PyTorch on Linux and Windows on the CPU on every "
+                      "change and once a week. CUDA and the Apple GPU have not been tested.", readme)
 
     def test_a_tag_builds_and_checks_and_publishes_only_when_enabled(self):
         release = self.read("workflows", "release.yml")

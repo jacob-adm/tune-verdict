@@ -19,6 +19,8 @@ except ImportError:  # loaded by id from the repository root
     from tests.fixtures import ROOT, call
 from tune_verdict import evalset, template
 
+WINDOWS = os.name == "nt"
+HANGUP = signal.SIGBREAK if WINDOWS else signal.SIGHUP
 LIVE = [os.environ.get("TUNE_VERDICT_LLAMA_" + n) for n in ("GGUF", "TEMPLATE")]
 
 # The stand-in "renders" TEMPLATE + the last message. It calls the tool rightly only when the
@@ -80,14 +82,42 @@ def tool_item(i, **more):
                  "tools": TIMER, "call": {"name": "timer", "arguments": {"minutes": i}}}, **more)
 
 
+def ended(pid):
+    if not WINDOWS:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        return False
+    import ctypes
+    windows = ctypes.WinDLL("kernel32")
+    windows.OpenProcess.restype = ctypes.c_void_p
+    handle = windows.OpenProcess(0x100000, False, pid)  # SYNCHRONIZE: wait for its end
+    if not handle:
+        return True
+    try:
+        return windows.WaitForSingleObject(ctypes.c_void_p(handle), 5000) == 0
+    finally:
+        windows.CloseHandle(ctypes.c_void_p(handle))
+
+
 class TemplateTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         self.server = self.dir / "llama-server"
-        self.server.write_text(SERVER, encoding="utf-8")
+        self.server.write_text(SERVER.replace(sys.executable, "python", 1) if WINDOWS else SERVER,
+                               encoding="utf-8")
         self.server.chmod(0o755)
+        if WINDOWS:  # it starts programs, not scripts: make one around the script, as pip does
+            from pip._vendor.distlib.scripts import ScriptMaker
+            made = self.dir / "bin"
+            made.mkdir()
+            maker = ScriptMaker(str(self.dir), str(made))
+            maker.executable, maker.variants = sys.executable, {""}
+            maker.make("llama-server")
+            self.server = made / "llama-server.exe"
         self.log = self.dir / "log"
         env = mock.patch.dict(os.environ, {"FAKE_LOG": str(self.log), "PYTHONPATH": ROOT,
                                            "LLAMA_ARG_CHAT_TEMPLATE": "chatml"})
@@ -163,8 +193,7 @@ class TemplateTest(unittest.TestCase):
         self.assertEqual(len(starts), 3)
         for r in starts:
             self.assertEqual(r["env"], [])
-            with self.assertRaises(ProcessLookupError):
-                os.kill(r["pid"], 0)
+            self.assertTrue(ended(r["pid"]))
 
     def test_a_server_that_stops_is_reported_with_its_words(self):
         code, out, err = self.compare("a", "BROKEN", [tool_item(1)])
@@ -221,21 +250,24 @@ class TemplateTest(unittest.TestCase):
         self.assertIn("two", shown[2])
 
     def test_an_ignored_hangup_stays_ignored(self):
-        before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
-        self.addCleanup(signal.signal, signal.SIGHUP, before)
+        before = signal.signal(HANGUP, signal.SIG_IGN)
+        self.addCleanup(signal.signal, HANGUP, before)
         with template._ending_cleanly():
-            self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+            self.assertEqual(signal.getsignal(HANGUP), signal.SIG_IGN)
             self.assertNotEqual(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
         self.assertEqual(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
 
     def test_told_to_stop_it_stops_the_server_and_cleans_up(self):
         self.compare("a", "a", [tool_item(1)])  # writes the files
         (self.dir / "o.jinja").write_text("SLOW")
+        temporary = self.dir / "temporary"
+        temporary.mkdir()
+        options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {}
         run = subprocess.Popen(
             [sys.executable, "-m", "tune_verdict", "template", str(self.dir / "m.gguf"),
              "--against", str(self.dir / "o.jinja"), "--eval", str(self.dir / "e.jsonl"),
              "--llama-server", str(self.server)], cwd=ROOT, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, env=dict(os.environ, TMPDIR=str(self.dir)))
+            stderr=subprocess.DEVNULL, env=dict(os.environ, TMPDIR=str(temporary)), **options)
         self.addCleanup(run.kill)
         end = time.monotonic() + 30
         while time.monotonic() < end and not (self.log.exists() and any(
@@ -244,13 +276,22 @@ class TemplateTest(unittest.TestCase):
                 time.sleep(1)
                 break
             time.sleep(0.1)
-        run.send_signal(signal.SIGTERM)
-        self.assertEqual(run.wait(20), 128 + signal.SIGTERM)
+        # On Windows SIGTERM would end it at once; Ctrl-Break is what it can still act on.
+        run.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
+        self.assertEqual(run.wait(20), 128 + (HANGUP if WINDOWS else signal.SIGTERM))
         for r in self.logged():
             if "pid" in r:
-                with self.assertRaises(ProcessLookupError):
-                    os.kill(r["pid"], 0)
-        self.assertEqual([p.name for p in self.dir.iterdir() if p.is_dir()], [])
+                self.assertTrue(ended(r["pid"]))
+        self.assertEqual(list(temporary.iterdir()), [])
+
+    @unittest.skipUnless(WINDOWS, "only Windows looks in the current folder")
+    def test_a_program_in_the_current_folder_is_not_started(self):
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(self.server.parent)
+        self.assertIsNone(template._on_path("llama-server"))
+        with mock.patch.dict(os.environ, {"PATH": str(self.server.parent)}):
+            self.assertEqual(template._on_path("llama-server"), str(self.server))
 
     def test_gguf_metadata(self):
         path = self.dir / "m.gguf"

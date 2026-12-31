@@ -165,7 +165,12 @@ class LiveSweepTest(Scratch):
             handle.write('{"event": "train", "iter')
         outside = os.path.join(self.dir, "outside")
         shutil.copytree(os.path.join(SWEEP, "r8-lr1e-05"), outside)
-        os.symlink(outside, os.path.join(folder, "linked"))
+        try:
+            os.symlink(outside, os.path.join(folder, "linked"))
+        except OSError:
+            if os.name != "nt":
+                raise
+            self.skipTest("this Windows account may not make links")
         runs = {r["folder"]: r for r in board.state(folder)["runs"]}
         self.assertEqual(runs["r4-lr1e-05"]["status"], "training")
         self.assertNotIn("linked", runs)

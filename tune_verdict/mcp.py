@@ -6,8 +6,8 @@ Over stdio (JSON-RPC 2.0, one message per line). It serves both protocol eras: t
 2026-07-28 revision, where every request names its protocol version in _meta, and clients that
 still open with initialize (2025-11-25, 2025-06-18), which get that revision's wire format for
 the rest of the process. A sweep (or an export) runs as its own `tune-verdict sweep` (or
-`export`) process in its own session, so it outlives the server; the server can stop only the
-ones it started.
+`export`) process in its own session (on Windows, its own job), so it outlives the server; the
+server can stop only the ones it started.
 """
 import contextlib
 import io
@@ -24,6 +24,9 @@ from pathlib import Path
 from . import __version__, board, cli, engine, export, modelcheck, sweep
 from .evalset import MATCHES, EvalError
 from .verdict import InputError, decide
+
+if os.name == "nt":
+    from . import windows
 
 MODERN = ("2026-07-28",)
 LEGACY = ("2025-11-25", "2025-06-18")
@@ -280,7 +283,11 @@ def _group_alive(pgid):
 
 def end_group(process):
     """End a sweep started in its own session, and its training process with it: SIGTERM to the
-    process group, SIGKILL to whatever is left after STOP_WAIT seconds."""
+    process group, SIGKILL to whatever is left after STOP_WAIT seconds. Windows has no such
+    signals and ends the whole job at once."""
+    if os.name == "nt":
+        windows.end(process, STOP_WAIT)
+        return
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
             os.killpg(process.pid, sig)
@@ -438,13 +445,17 @@ class Server:
     def _start(self, argv, out, kind):
         """Run `tune-verdict ARGV` in the background in its own session, logged to a file."""
         handle, log = tempfile.mkstemp(prefix="tune-verdict-%s-" % kind, suffix=".log")
-        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")  # the log's
         package_root = str(Path(__file__).resolve().parent.parent)
         env["PYTHONPATH"] = os.pathsep.join(p for p in (package_root, env.get("PYTHONPATH")) if p)
         with os.fdopen(handle, "w") as stderr:
-            process = subprocess.Popen([sys.executable, "-m", "tune_verdict"] + argv,
-                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                       stderr=stderr, env=env, start_new_session=True)
+            options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+                       "stderr": stderr, "env": env}
+            command = [sys.executable, "-m", "tune_verdict"] + argv
+            if os.name == "nt":
+                process = windows.start(command, **options)
+            else:
+                process = subprocess.Popen(command, start_new_session=True, **options)
         self.sweeps[out] = {"process": process, "log": log, "stopped": False, "kind": kind}
         return process, log
 

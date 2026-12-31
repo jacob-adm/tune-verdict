@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 try:
     from fixtures import ROOT, call
@@ -36,6 +37,16 @@ def tool(server, name, arguments, modern=True):
     return reply["result"]
 
 
+def assert_all_ended(test, server, out):
+    process = server.sweeps[os.path.realpath(out)]["process"]
+    if os.name == "nt":
+        from tune_verdict import windows
+        test.assertEqual(windows.running(process), 0)
+    else:
+        with test.assertRaises(ProcessLookupError):
+            os.killpg(process.pid, 0)
+
+
 def study_files():
     return sorted(os.path.join(STUDY, f) for f in os.listdir(STUDY)
                   if f.endswith(".json") and f != "base.json")
@@ -47,6 +58,30 @@ class Scratch(unittest.TestCase):
         self.dir = tempfile.mkdtemp(prefix="tune-verdict-mcp-")
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.server = mcp.Server()
+
+
+class EncodingTest(Scratch):
+
+    def test_a_byte_that_is_not_utf8_ends_only_its_own_message(self):
+        ping = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "ping",
+                           "params": {"_meta": MODERN}}).encode()
+        for locale in ("C", "C.UTF-8", "en_US.UTF-8"):
+            run = subprocess.run([sys.executable, "-m", "tune_verdict", "mcp"], cwd=ROOT,
+                                 input=b'{"id": 1, "x": "\xff"}\n' + ping + b"\n",
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 env=dict(os.environ, LC_ALL=locale))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(json.loads(run.stdout.splitlines()[-1])["id"], 7)
+
+    def test_the_log_of_a_failed_process_keeps_its_letters(self):
+        out = os.path.realpath(os.path.join(self.dir, "export"))
+        missing = os.path.join(self.dir, "Jos\u00e9")
+        with unittest.mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252"}):
+            self.server._start(["export", "--json", "--eval=" + EVAL, "--out=" + out, "--",
+                                missing], out, "export")
+        self.server.sweeps[out]["process"].wait(60)
+        found = tool(self.server, "export_status", {"out": out})["structuredContent"]
+        self.assertIn("Jos\u00e9", "\n".join(found["process"]["log_tail"]))
 
 
 class LegacyEraTest(unittest.TestCase):
@@ -336,9 +371,8 @@ class LiveSweepTest(Scratch):
         stopped = tool(self.server, "stop_sweep", {"out": out})["structuredContent"]
         self.assertEqual((stopped["process"]["running"], stopped["process"]["stopped"]),
                          (False, True))
-        self.assertLess(stopped["process"]["exit_code"], 0)
-        with self.assertRaises(ProcessLookupError):  # its training process ended too
-            os.killpg(stopped["process"]["pid"], 0)
+        self.assertNotIn(stopped["process"]["exit_code"], (None, 0, 1))
+        assert_all_ended(self, self.server, out)  # its training process ended too
         self.assertTrue(os.path.isfile(os.path.join(out, "base", "run.json")))
         found = self.status(out)
         self.assertFalse(found["finished"])
@@ -478,8 +512,37 @@ class ExportToolTest(Scratch):
                          (False, True))
         found = tool(self.server, "export_status", {"out": out})["structuredContent"]
         self.assertEqual((found["stage"], found["result"]), ("stopped", None))
-        with self.assertRaises(ProcessLookupError):
-            os.killpg(found["process"]["pid"], 0)
+        assert_all_ended(self, self.server, out)
+
+    def test_stopping_ends_what_the_process_started_and_nothing_else(self):
+        out = os.path.realpath(os.path.join(self.dir, "export"))
+        started, late = os.path.join(self.dir, "started"), os.path.join(self.dir, "late")
+        package = os.path.join(self.dir, "first", "tune_verdict")  # stands in for a long sweep
+        os.makedirs(package)
+        open(os.path.join(package, "__init__.py"), "w").close()
+        child = "import time; open(%r, 'w').close(); time.sleep(5); open(%r, 'w').close()" % (
+            started, late)
+        with open(os.path.join(package, "__main__.py"), "w", encoding="utf-8") as handle:
+            handle.write("import subprocess, sys\n"
+                         "subprocess.run([sys.executable, '-c', %r])\n" % child)
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(os.path.dirname(package))  # python -m looks in the current folder first
+        self.server._start([], out, "export")
+        os.chdir(here)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not os.path.exists(started):
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(started))
+        stopped = tool(self.server, "stop_sweep", {"out": out})["structuredContent"]
+        self.assertFalse(stopped["process"]["running"])
+        assert_all_ended(self, self.server, out)
+        time.sleep(5)
+        self.assertFalse(os.path.exists(late))
+        self.assertIsNone(other.poll())
 
 
 class LiveExportToolTest(Scratch):

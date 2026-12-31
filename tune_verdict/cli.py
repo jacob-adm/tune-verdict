@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """tune-verdict: say which tuning runs are better than which, beyond the noise."""
 import argparse
+import glob
 import json
 import os
 import sys
@@ -476,7 +477,7 @@ def main(argv=None, stdout=None, stderr=None):
         parser().print_usage(stderr)
         return 2
     try:
-        runs = [load_run(f) for f in args.files]
+        runs = [load_run(f) for f in _expanded(args.files)]
         base = load_run(args.base) if args.base else None
         result = decide(runs, base=base, alpha=args.alpha)
     except InputError as exc:
@@ -583,5 +584,22 @@ def _serve(args, stdout, stderr):
     return 0
 
 
+def _expanded(files):
+    """FILES with * and ? filled in on Windows, whose shells leave that to the command."""
+    if os.name != "nt":
+        return files
+    found = []
+    for name in files:
+        pattern = glob.escape(name).replace("[*]", "*").replace("[?]", "?")
+        found += sorted(glob.glob(pattern)) or [name]
+    return found
+
+
 def run():
+    # Windows reads and writes pipes in an older encoding; MCP messages are UTF-8. A character the
+    # terminal cannot show is written as its number, so it never ends a command.
+    if sys.stdin is not None:
+        sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
+    if sys.stdout is not None:
+        sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())

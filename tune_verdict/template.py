@@ -287,10 +287,22 @@ def _diff(a, b):
     return list(lines)[2:]
 
 
+def _on_path(name):
+    """NAME from the folders on PATH. On Windows shutil.which would take one from the current
+    folder first, which can be a downloaded model's."""
+    if os.name != "nt":
+        return shutil.which(name)
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        file = os.path.join(folder.strip('"'), name + ".exe")
+        if os.path.isabs(file) and os.path.isfile(file):
+            return file
+    return None
+
+
 @contextlib.contextmanager
 def _ending_cleanly():
-    """Turn SIGTERM and SIGHUP into an exception, so that llama-server and the temporary folder
-    do not outlive a command that is told to stop."""
+    """Turn SIGTERM and SIGHUP (on Windows, Ctrl-Break) into an exception, so that llama-server
+    and the temporary folder do not outlive a command that is told to stop."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
@@ -299,7 +311,8 @@ def _ending_cleanly():
         raise SystemExit(128 + number)
 
     # A signal that is ignored stays ignored: that is how nohup keeps a command running.
-    before = {n: signal.signal(n, leave) for n in (signal.SIGTERM, signal.SIGHUP)
+    names = ("SIGTERM", "SIGBREAK" if os.name == "nt" else "SIGHUP")
+    before = {n: signal.signal(n, leave) for n in (getattr(signal, name) for name in names)
               if signal.getsignal(n) == signal.SIG_DFL}
     try:
         yield
@@ -324,7 +337,7 @@ def compare(gguf, against, eval_path, match="exact", max_tokens=2048, ctx_size=8
               "first_difference": None, "scored": False, "differs": False}
     if {t.rstrip("\n") for t in embedded.values()} == {other.rstrip("\n")}:
         return dict(result, same_template=True)
-    found = shutil.which(program or "llama-server")
+    found = shutil.which(program) if program else _on_path("llama-server")
     if not found:
         raise TemplateError("%s not found; install llama.cpp or give --llama-server PATH"
                             % (program or "llama-server"))

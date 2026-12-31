@@ -282,6 +282,9 @@ def license_info(source, add):
 
 def _machine():
     """This machine's memory in bytes, or None."""
+    if os.name == "nt":
+        from . import windows
+        return windows.memory()
     try:
         return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
     except (ValueError, OSError, AttributeError):

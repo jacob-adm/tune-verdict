@@ -7,9 +7,9 @@ import re
 import shutil
 import struct
 import tempfile
-import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     from fixtures import ROOT, call
@@ -108,12 +108,14 @@ class WeightsTest(Folder):
         write_tensors(path, {"w": ("F32", [4])})
         blob = json.dumps({"w": {"dtype": "F32", "shape": [1 << 32], "data_offsets":
                                  [0, 1 << 34]}}).encode()
-        with open(path, "wb") as handle:  # a sparse 16 GiB file: reading it all would not end soon
+        with open(path, "wb") as handle:  # a sparse 16 GiB file
             handle.write(struct.pack("<Q", len(blob)) + blob)
             handle.truncate(8 + len(blob) + (1 << 34))
-        start = time.monotonic()
-        self.assertEqual(read_header(path), {"w": ("F32", [1 << 32], 1 << 34, 1 << 32)})
-        self.assertLess(time.monotonic() - start, 2)
+        with open(path, "rb") as handle:
+            with mock.patch.object(modelcheck, "open", create=True) as opened:
+                opened.return_value.__enter__.return_value = handle
+                self.assertEqual(read_header(path), {"w": ("F32", [1 << 32], 1 << 34, 1 << 32)})
+            self.assertEqual(handle.tell(), 8 + len(blob))  # where the reading stopped
 
     def test_a_sharded_folder_reads_every_shard_in_the_index(self):
         self.model()
@@ -371,6 +373,9 @@ class MemoryTest(Folder):
                 t = t["memory"]["training"]
                 self.assertLessEqual(t["low"], p["peak_gb"] * 1e9)
                 self.assertGreaterEqual(t["high"], p["peak_gb"] * 1e9)
+
+    def test_the_memory_of_this_machine_is_known(self):
+        self.assertGreater(modelcheck._machine(), 2 ** 30)
 
     def test_a_run_too_big_for_any_machine_is_a_warning(self):
         folder = self.model()

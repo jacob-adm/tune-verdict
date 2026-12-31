@@ -5,6 +5,7 @@ import json
 import os
 import re
 import unittest
+from unittest import mock
 
 try:
     from fixtures import BASE, ROOT, RUNS, call
@@ -37,6 +38,12 @@ class DocsTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(re.sub(r"\s+", "", shown), re.sub(r"\s+", "", expected))
         self.assertIn("</title>", svg)
+
+    def test_the_example_works_where_the_shell_does_not_fill_in_the_names(self):
+        pattern = os.path.join(os.path.dirname(BASE), "r*.json")
+        with mock.patch.object(cli.os, "name", "nt"):
+            self.assertEqual(cli._expanded([BASE, pattern, "none*.json"]),
+                             [BASE, *RUNS, "none*.json"])
 
     def test_commands_page_names_every_output_field(self):
         result = json.loads(call("verdict", "--json", "--base", BASE, *RUNS)[1])

@@ -58,7 +58,7 @@
 
 ## The PyTorch engine
 
-- Tested on Linux on the CPU only, with SmolLM2-135M-Instruct. The CUDA and Apple GPU (MPS)
+- Tested on Linux and Windows on the CPU only, with SmolLM2-135M-Instruct. The CUDA and Apple GPU (MPS)
   paths are written but have not been run.
 - On the CPU a run repeats exactly with the same knobs, seed and library versions: two runs gave
   the same losses and the same outputs. On a GPU some operations are not deterministic.
@@ -150,6 +150,8 @@
 - An item without tools whose prompt is the same with both templates is taken to have the same
   answer. `llama-server` also uses the template to separate a model's reasoning from its answer,
   and a difference there is not seen for such an item.
+- On Windows, a `template` command that is ended from the Task Manager leaves `llama-server`
+  running. Ctrl-C and Ctrl-Break stop both.
 - A template is a program that comes with the model. `llama-server` runs it, as it does whenever
   it serves that file; tune-verdict does not. Prompts, replies and errors are printed as JSON
   text, so control characters in them do not reach the terminal.
@@ -180,12 +182,14 @@
   `sweep_status` still reads a sweep folder and `export_status` an export folder with
   `export.json`, but neither has `process`; an export that was still running reads as no export,
   and `stop_sweep` refuses both. To stop one, signal its process group: `kill -TERM -- -PID`, with
-  the `pid` from `start_sweep` or `start_export`.
+  the `pid` from `start_sweep` or `start_export`; on Windows, `taskkill /T /F /PID PID`.
 - A sweep process that is killed without `stop_sweep` leaves its last run listed as training, as
   on the board.
 - Each `start_sweep` and `start_export` leaves a small log file in the system's temporary
   folder.
-- Stopping uses process groups, so it works on Mac and Linux only.
+- On Windows, `stop_sweep` ends the processes at once; elsewhere they first get up to ten seconds
+  to end by themselves. A client that starts the server in a Windows job it may not leave ends the
+  sweep together with the server.
 
 ## The board
 
@@ -219,7 +223,7 @@ Hub's naming rules before any request.
 standard output. Its tools read and write what the commands do: `start_sweep` runs
 `tune-verdict sweep` with the same checks, writing only inside the new or empty `out`, plus one
 log file in the system's temporary folder; values are passed as `--flag=value`, so none is read
-as an option. `stop_sweep` signals only the process groups of sweeps this server started.
+as an option. `stop_sweep` ends only the processes of sweeps and exports this server started.
 
 `tune-verdict serve` listens on 127.0.0.1 only and has no login: anyone with an account on the
 same machine can read the page. It answers GET and HEAD for four fixed addresses and refuses

@@ -37,7 +37,7 @@ TUNE_VERDICT_LLAMA_GGUF=/path/to/qwen2.5-1.5b-instruct-q4_k_m.gguf TUNE_VERDICT_
 The MCP live tests start, follow and stop real sweeps with the first engine whose variable is
 set.
 
-CI runs the PyTorch live tests on every change and once a week, on Linux on the CPU with
+CI runs the PyTorch live tests on every change and once a week, on Linux and Windows on the CPU with
 SmolLM2-135M-Instruct at a fixed revision, and fails if any of them is skipped. The MLX live
 tests run only where an MLX model is set.
 
