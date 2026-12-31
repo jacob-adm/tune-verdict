@@ -193,8 +193,7 @@ class TemplateTest(unittest.TestCase):
         self.assertEqual(len(starts), 3)
         for r in starts:
             self.assertEqual(r["env"], [])
-            with self.assertRaises(ProcessLookupError):
-                os.kill(r["pid"], 0)
+            self.assertTrue(ended(r["pid"]))
 
     def test_a_server_that_stops_is_reported_with_its_words(self):
         code, out, err = self.compare("a", "BROKEN", [tool_item(1)])
