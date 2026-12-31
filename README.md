@@ -35,8 +35,8 @@ supported.
 ## Requirements
 
 - Python 3.11 or later, on macOS, Linux or Windows.
-- The verdict, `check`, `plan` and `compare` use only the standard library. `template` also needs
-  llama.cpp's `llama-server`.
+- The verdict, `changes`, `check`, `plan` and `compare` use only the standard library. `template`
+  also needs llama.cpp's `llama-server`.
 - To train and export: the MLX engine on Apple Silicon, or the PyTorch engine. CI trains a real
   model with PyTorch on Linux and Windows on the CPU on every change and once a week. CUDA and the
   Apple GPU have not been tested. The MLX engine has been tested on an M4 Pro, not in CI. Each extra
@@ -82,6 +82,10 @@ nothing about how a setting's runs spread, so they need seeds: at least 4 in eac
 tell two settings apart, and 6 to beat the base, at alpha 0.05 for one comparison. Holm's
 correction across several settings asks for more, and the verdict says how many.
 
+`changes` judges each change against an original that was itself run several times. It adds the
+noise between items to any shift that whole runs share, such as a judge that is stricter for one
+run, and applies Holm's correction for the number of changes.
+
 The command exits 0 when one run is supported: it beats every other run and, with `--base`, it
 beats the base. It exits 1 when no run is supported and 2 on an error.
 
@@ -98,6 +102,7 @@ tune-verdict export RUN_OR_SWEEP --eval FILE --out DIR [--dequantize] [--json]
 tune-verdict compare RUN_OR_SWEEP --eval FILE (--ollama|--openai) MODEL [--host H] [--json]
 tune-verdict plan (--eval FILE | --items N) [--changed P1,P2...] [--runs K] [--gain G] [--json]
 tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
+tune-verdict changes [--metric NAME] [--lower-is-better] [--alpha A] [--json] ORIGINAL CHANGE...
 tune-verdict --version
 ```
 
@@ -112,6 +117,8 @@ tune-verdict --version
 - `compare` does the same check for a copy that Ollama or LM Studio serves.
 - `template` says whether the chat template in a GGUF gives the model other prompts than its
   original's template, and whether that changes the score. It runs llama.cpp's `llama-server`.
+- `changes` says which changes to a prompt, model or app beat the original, from repeated runs of
+  each. It reads the results DeepEval saves, or run files.
 - `mcp` offers most of these commands to a coding agent: `claude mcp add tune-verdict -- tune-verdict mcp`.
 
 ## Quick start

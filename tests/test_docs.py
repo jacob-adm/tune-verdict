@@ -58,7 +58,7 @@ class DocsTest(unittest.TestCase):
     def test_every_run_flag_is_documented(self):
         text = page("docs/commands.md")
         sub = next(a for a in cli.parser()._actions if a.dest == "command")
-        for command in ("run", "sweep", "serve", "template"):
+        for command in ("run", "sweep", "serve", "template", "changes"):
             for action in sub.choices[command]._actions:
                 for flag in action.option_strings:
                     if flag.startswith("--") and flag != "--help":

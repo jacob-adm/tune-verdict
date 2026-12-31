@@ -139,3 +139,75 @@ def fewest_one_way(alpha):
     while 2 * 0.5 ** k > alpha:
         k += 1
     return k
+
+
+def t_two_sided(t, df):
+    """Two-sided p of Student's t, from the regularized incomplete beta function (Lentz's
+    continued fraction)."""
+    x = df / (df + t * t)
+    if x >= 1:
+        return 1.0
+    if x <= 0:
+        return 0.0
+
+    def fraction(a, b, x):
+        c, d = 1.0, 1 / ((1 - (a + b) * x / (a + 1)) or 1e-300)
+        value = d
+        for m in range(1, 1000):
+            for step in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+                         -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+                d = 1 / ((1 + step * d) or 1e-300)
+                c = (1 + step / c) or 1e-300
+                value *= d * c
+            if abs(d * c - 1) < 1e-14:
+                break
+        return value
+
+    a, b = df / 2, 0.5
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
+                     + a * math.log(x) + b * math.log1p(-x))
+    if x < (a + 1) / (a + b + 2):
+        return min(1.0, front * fraction(a, b, x) / a)
+    return max(0.0, 1 - front * fraction(b, a, 1 - x) / b)
+
+
+def _variance(values):
+    mean = sum(values) / len(values)
+    return sum((v - mean) ** 2 for v in values) / (len(values) - 1)
+
+
+def _repeats(runs):
+    """Of one version's runs (lists of item scores): each item's mean, the variance of the
+    version's mean from run to run, and the part of it that items varying on their own explain."""
+    n, k = len(runs[0]), len(runs)
+    items = [sum(column) / k for column in zip(*runs)]
+    means = [sum(r) / n for r in runs]
+    whole = sum(means) / k
+    left = sum((x - items[j] - m + whole) ** 2 for r, m in zip(runs, means)
+               for j, x in enumerate(r))
+    return items, _variance(means) / k, left / ((k - 1) * (n - 1)) / (n * k)
+
+
+def repeated(a, b):
+    """Two-sided test of two versions' means, each version run twice or more on the same items
+    (two or more). Returns (p, shift). The variance of the difference is the item noise plus
+    whatever the runs move together beyond it (never less than nothing), as when a judge is
+    stricter for a whole run; SHIFT is that second part's share. Student's t with Satterthwaite's
+    degrees of freedom."""
+    n = len(a[0])
+    items_a, runs_a, own_a = _repeats(a)
+    items_b, runs_b, own_b = _repeats(b)
+    diffs = [y - x for x, y in zip(items_a, items_b)]
+    gap = sum(diffs) / n
+    if abs(gap) < 1e-12:
+        return 1.0, 0.0
+    item = _variance(diffs) / n
+    runs = runs_a + runs_b
+    shift = max(0.0, runs - own_a - own_b)
+    total = item + shift
+    if total < 1e-24:
+        return 0.0, 0.0
+    df = total ** 2 / (item ** 2 / (n - 1)
+                       + (runs_a ** 2 / (len(a) - 1) + runs_b ** 2 / (len(b) - 1)
+                          if shift else 0.0))
+    return t_two_sided(abs(gap) / math.sqrt(total), max(1.0, df)), shift / total
