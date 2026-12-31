@@ -208,5 +208,6 @@ def repeated(a, b):
     if total < 1e-24:
         return 0.0, 0.0
     df = total ** 2 / (item ** 2 / (n - 1)
-                       + (runs ** 2 / (len(a) + len(b) - 2) if shift else 0.0))
+                       + (runs_a ** 2 / (len(a) - 1) + runs_b ** 2 / (len(b) - 1)
+                          if shift else 0.0))
     return t_two_sided(abs(gap) / math.sqrt(total), max(1.0, df)), shift / total

@@ -518,7 +518,7 @@ template (p = 0.008). All 8 were requests to one of the four tools.
 ## tune-verdict changes
 
 ```
-tune-verdict changes [--metric NAME] [--alpha A] [--json] ORIGINAL CHANGE...
+tune-verdict changes [--metric NAME] [--lower-is-better] [--alpha A] [--json] ORIGINAL CHANGE...
 ```
 
 Says which changes to a prompt, a model or an app beat the original. Give one folder per version,
@@ -530,6 +530,7 @@ items. The folder's name is the version's name. Run every version at least 3 tim
 | `ORIGINAL` | The original's folder. |
 | `CHANGE` | A change's folder; one or more. |
 | `--metric NAME` | The DeepEval metric to judge. Needed when the files hold several. |
+| `--lower-is-better` | Lower scores are better, such as a cost or an error rate. Without it higher is better. |
 | `--alpha A` | Significance level for the comparisons together, 0.0001 to 0.2. Default 0.05. |
 | `--json` | Print one `tune-verdict-changes/1` object instead of text. |
 
@@ -546,7 +547,7 @@ for repeat in range(6):
 Then `tune-verdict changes results/original results/short`. Generate new answers for every repeat,
 or the repeats show only the judge's noise. Test cases are matched by their `input`, which must be
 different for each. A test case without a score for the metric, and conversational test cases, are
-refused. Read with the files DeepEval 4.3.7 saves. A folder can hold
+refused, and so is a metric whose own pass marks say the other direction is better. Read with the files DeepEval 4.3.7 saves. A folder can hold
 `tune-verdict-run/1` files instead ([The run file](#the-run-file)).
 
 **The test.** Each item's scores are averaged over a version's repeats and compared with the
@@ -559,7 +560,7 @@ repeat of a version only the paired test runs. Holm's correction covers the chan
 | Field | Meaning |
 |:--|:--|
 | `format` | `tune-verdict-changes/1`. |
-| `items`, `metric`, `alpha` | Items compared, the DeepEval metric or null, the significance level. |
+| `items`, `metric`, `alpha`, `lower_is_better` | Items compared, the DeepEval metric or null, the significance level, the direction asked for. |
 | `original` | `name`, `repeats`, `score` (mean) and `spread` (lowest and highest run). |
 | `changes` | One entry per change: those fields, `difference` (its score less the original's), `p`, `shift` (the share of the noise from whole runs moving together, 0 to 1; null with one repeat) and `result`: `better`, `worse` or `can't tell`. |
 | `better` | The names of the changes that are better. Matches exit code 0 when not empty. |

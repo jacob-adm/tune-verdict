@@ -102,7 +102,7 @@ tune-verdict export RUN_OR_SWEEP --eval FILE --out DIR [--dequantize] [--json]
 tune-verdict compare RUN_OR_SWEEP --eval FILE (--ollama|--openai) MODEL [--host H] [--json]
 tune-verdict plan (--eval FILE | --items N) [--changed P1,P2...] [--runs K] [--gain G] [--json]
 tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
-tune-verdict changes [--metric NAME] [--alpha A] [--json] ORIGINAL CHANGE...
+tune-verdict changes [--metric NAME] [--lower-is-better] [--alpha A] [--json] ORIGINAL CHANGE...
 tune-verdict --version
 ```
 

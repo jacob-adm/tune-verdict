@@ -48,6 +48,13 @@ class StatsTest(unittest.TestCase):
         self.assertAlmostEqual(shift, 1.0)
         self.assertAlmostEqual(p, stats.t_two_sided(0.3 / 0.02 ** 0.5, 2))
 
+    def test_uneven_repeats_keep_their_own_degrees_of_freedom(self):
+        # B never moves, so all the noise is A's: variance 0.02 / 2 with 1 degree
+        # of freedom, however often B was run.
+        a = [[0.1, 0.2, 0.3], [0.3, 0.4, 0.5]]
+        p, _ = stats.repeated(a, [[0.6, 0.7, 0.8]] * 9)
+        self.assertAlmostEqual(p, stats.t_two_sided(0.4 / 0.01 ** 0.5, 1))
+
     def test_no_gap_is_p_one(self):
         self.assertEqual(stats.repeated([[0, 1], [1, 0]], [[1, 0], [0, 1]]), (1.0, 0.0))
 
@@ -123,6 +130,9 @@ class ChangesTest(unittest.TestCase):
                        self.runs("change%d" % repeats, [0.5] * 20, repeats))[1]
             self.assertEqual("Give at least 3" in out, words is not None, repeats)
             self.assertIn(words or "", out)
+        uneven = call("changes", self.runs("three", [0.5] * 20, 3),
+                      self.runs("seven", [0.5] * 20, 7))[1]
+        self.assertIn("Give every version the same number of repeats", uneven)
         result = json.loads(call("changes", "--json", self.runs("a", [0.5] * 20, 1),
                                  self.runs("b", [0.5] * 20, 4))[1])
         self.assertIsNone(result["changes"][0]["shift"])
@@ -162,6 +172,29 @@ class ChangesTest(unittest.TestCase):
         self.refused("choose one metric with --metric: Fact, Other", two, good)
         self.assertEqual(call("changes", "--metric", "Fact", two, good)[0], 1)
         self.refused("no metric 'None such'", "--metric", "None such", two, good)
+
+    def test_lower_is_better(self):
+        low, high = self.runs("low", [0.1] * 60), self.runs("high", [0.9] * 60)
+        code, out, _ = call("changes", "--lower-is-better", "--json", high, low)
+        result = json.loads(out)
+        self.assertEqual((code, result["better"], result["lower_is_better"]), (0, ["low"], True))
+        code, out, _ = call("changes", "--lower-is-better", low, high)
+        self.assertEqual(code, 1)
+        self.assertIn("lower is better", out)
+        self.assertRegex(out, r"high .* worse")
+
+    def test_a_metric_that_passes_low_scores_needs_the_flag(self):
+        def cost(name, score):
+            return self.version(name, [{"testCases": [
+                {"input": "q%d" % i, "metricsData": [{"name": "Cost", "score": score,
+                 "threshold": 0.5, "success": score <= 0.5}]} for i in range(12)]}] * 3)
+        cheap, dear = cost("cheap", 0.0), cost("dear", 1.0)
+        self.refused("give --lower-is-better", cheap, dear)
+        code, out, _ = call("changes", "--lower-is-better", "--json", dear, cheap)
+        self.assertEqual((code, json.loads(out)["better"]), (0, ["cheap"]))
+        saved = os.path.join(SAVED, "original")
+        self.refused("leave out --lower-is-better", "--lower-is-better", saved,
+                     os.path.join(SAVED, "short"))
 
     def test_other_input_errors(self):
         a = self.version("a", [run_obj("a", [0, 1])])

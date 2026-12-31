@@ -39,7 +39,8 @@
 
 - `changes` assumes that a version's runs vary around their mean without rare extremes, which
   `settings` does not. Judge training runs that can blow up with `settings`. With 2 repeats it can
-  miss a strong shift of whole runs; the notes say so. It treats the repeats of a version as
+  miss a strong shift of whole runs, and with 3 repeats against 12 or 20 false claims reached 6 to
+  8% instead of 5% in simulations with such a shift; the notes say so. It treats the repeats of a version as
   independent: copies of one file are not repeats.
 
 ## The MLX engine

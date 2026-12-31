@@ -76,7 +76,8 @@ is not, 2 means the input was refused and nothing was judged.
 
 When the question is whether a changed prompt, model or app is better than the original, run each
 version at least 3 times on the same items, one results file per run and one folder per version,
-and call `tune-verdict changes --json ORIGINAL CHANGE...`. It reads the files DeepEval saves. Say
+and call `tune-verdict changes --json ORIGINAL CHANGE...`. It reads the files DeepEval saves.
+For a metric where lower is better, such as a cost, add `--lower-is-better`. Say
 `better` only for the names in `better`; `can't tell` is not evidence that two versions are equal.
 
 ## What to tell the person

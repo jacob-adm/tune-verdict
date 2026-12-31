@@ -22,7 +22,7 @@ tune-verdict verdict [--json] [--base FILE] [--alpha A] RUN_FILE...
        tune-verdict compare RUN_OR_SWEEP --eval FILE (--ollama|--openai) MODEL [--host H] [--json]
        tune-verdict plan (--eval FILE | --items N) [--changed P1,P2...] [--runs K] [--gain G] [--json]
        tune-verdict template GGUF --against TEMPLATE --eval FILE [--json]
-       tune-verdict changes [--metric NAME] [--alpha A] [--json] ORIGINAL CHANGE...
+       tune-verdict changes [--metric NAME] [--lower-is-better] [--alpha A] [--json] ORIGINAL CHANGE...
        tune-verdict --version"""
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -327,6 +327,8 @@ def parser():
     h.add_argument("changes", metavar="CHANGE", nargs="+", help="a change's folder")
     h.add_argument("--metric", metavar="NAME",
                    help="the DeepEval metric to judge; needed when the files hold several")
+    h.add_argument("--lower-is-better", action="store_true",
+                   help="lower scores are better, such as a cost or an error rate")
     h.add_argument("--alpha", type=_alpha, default=0.05,
                    help="significance level for the comparisons together (default 0.05)")
     h.add_argument("--json", action="store_true",
@@ -493,8 +495,10 @@ def main(argv=None, stdout=None, stderr=None):
     if args.command == "changes":
         from . import changes
         try:
-            result = changes.judge([changes.load(f, read_json, args.metric)
-                                    for f in [args.original] + args.changes], args.alpha)
+            result = changes.judge([changes.load(f, read_json, args.metric,
+                                                 args.lower_is_better)
+                                    for f in [args.original] + args.changes], args.alpha,
+                                   args.lower_is_better)
         except InputError as exc:
             stderr.write("tune-verdict: %s\n" % exc)
             return 2
