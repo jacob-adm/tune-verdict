@@ -107,7 +107,8 @@ class TemplateTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         self.server = self.dir / "llama-server"
-        self.server.write_text(SERVER, encoding="utf-8")
+        self.server.write_text(SERVER.replace(sys.executable, "python", 1) if WINDOWS else SERVER,
+                               encoding="utf-8")
         self.server.chmod(0o755)
         if WINDOWS:  # it starts programs, not scripts: make one around the script, as pip does
             from pip._vendor.distlib.scripts import ScriptMaker

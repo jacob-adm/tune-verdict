@@ -29,6 +29,17 @@ class _Accounting(ctypes.Structure):
                 ("terminated", wintypes.DWORD)]
 
 
+class _Memory(ctypes.Structure):
+    _fields_ = [("length", wintypes.DWORD), ("load", wintypes.DWORD),
+                ("physical", ctypes.c_uint64), ("others", ctypes.c_uint64 * 6)]
+
+
+def memory():
+    """This machine's memory in bytes, or None."""
+    state = _Memory(length=ctypes.sizeof(_Memory))
+    return state.physical if kernel32.GlobalMemoryStatusEx(ctypes.byref(state)) else None
+
+
 def start(argv, **options):
     """Start ARGV without a console window, in a job of its own (process.job). It is put there
     before it runs, so nothing it starts is outside. Closing the job ends nothing: the process

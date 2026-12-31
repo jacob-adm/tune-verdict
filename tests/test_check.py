@@ -372,6 +372,9 @@ class MemoryTest(Folder):
                 self.assertLessEqual(t["low"], p["peak_gb"] * 1e9)
                 self.assertGreaterEqual(t["high"], p["peak_gb"] * 1e9)
 
+    def test_the_memory_of_this_machine_is_known(self):
+        self.assertGreater(modelcheck._machine(), 2 ** 30)
+
     def test_a_run_too_big_for_any_machine_is_a_warning(self):
         folder = self.model()
         code, out, _ = call("check", *ONE, "--batch-size", "4096", "--max-seq-length",
