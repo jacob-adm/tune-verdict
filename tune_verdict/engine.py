@@ -26,7 +26,15 @@ def write_json(path, obj):
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temp, path)
+        for left in range(50, -1, -1):
+            try:
+                os.replace(temp, path)
+                break
+            except PermissionError:
+                # Windows refuses while another program, such as the board, reads the old file.
+                if os.name != "nt" or not left:
+                    raise
+                time.sleep(0.1)
     finally:
         if temp.exists():
             temp.unlink()

@@ -5,6 +5,7 @@ The page asks /api/state for everything: each run's status, knobs, score and los
 the verdict (the sweep's own, or one over the runs finished so far)."""
 import json
 import math
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
@@ -195,6 +196,11 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _refuse
 
 
+class Server(ThreadingHTTPServer):
+    # On Windows this option would let two boards listen on one port, and either could answer.
+    allow_reuse_address = os.name != "nt"
+
+
 def make_server(folder, port):
     """The board's server for FOLDER on 127.0.0.1:PORT (0 picks a free port), not yet serving."""
     folder = Path(folder)
@@ -204,7 +210,7 @@ def make_server(folder, port):
         raise BoardError("%s: no runs in it; give a sweep folder or a folder of run folders"
                          % folder)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server = Server(("127.0.0.1", port), Handler)
     except OSError as exc:
         raise BoardError("cannot listen on 127.0.0.1:%d (%s)" % (port, exc.strerror or exc))
     server.daemon_threads = True

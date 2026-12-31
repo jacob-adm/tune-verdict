@@ -36,6 +36,16 @@ def tool(server, name, arguments, modern=True):
     return reply["result"]
 
 
+def assert_all_ended(test, server, out):
+    process = server.sweeps[os.path.realpath(out)]["process"]
+    if os.name == "nt":
+        from tune_verdict import windows
+        test.assertEqual(windows.running(process), 0)
+    else:
+        with test.assertRaises(ProcessLookupError):
+            os.killpg(process.pid, 0)
+
+
 def study_files():
     return sorted(os.path.join(STUDY, f) for f in os.listdir(STUDY)
                   if f.endswith(".json") and f != "base.json")
@@ -336,9 +346,8 @@ class LiveSweepTest(Scratch):
         stopped = tool(self.server, "stop_sweep", {"out": out})["structuredContent"]
         self.assertEqual((stopped["process"]["running"], stopped["process"]["stopped"]),
                          (False, True))
-        self.assertLess(stopped["process"]["exit_code"], 0)
-        with self.assertRaises(ProcessLookupError):  # its training process ended too
-            os.killpg(stopped["process"]["pid"], 0)
+        self.assertNotIn(stopped["process"]["exit_code"], (None, 0, 1))
+        assert_all_ended(self, self.server, out)  # its training process ended too
         self.assertTrue(os.path.isfile(os.path.join(out, "base", "run.json")))
         found = self.status(out)
         self.assertFalse(found["finished"])
@@ -478,8 +487,37 @@ class ExportToolTest(Scratch):
                          (False, True))
         found = tool(self.server, "export_status", {"out": out})["structuredContent"]
         self.assertEqual((found["stage"], found["result"]), ("stopped", None))
-        with self.assertRaises(ProcessLookupError):
-            os.killpg(found["process"]["pid"], 0)
+        assert_all_ended(self, self.server, out)
+
+    def test_stopping_ends_what_the_process_started_and_nothing_else(self):
+        out = os.path.realpath(os.path.join(self.dir, "export"))
+        started, late = os.path.join(self.dir, "started"), os.path.join(self.dir, "late")
+        package = os.path.join(self.dir, "first", "tune_verdict")  # stands in for a long sweep
+        os.makedirs(package)
+        open(os.path.join(package, "__init__.py"), "w").close()
+        child = "import time; open(%r, 'w').close(); time.sleep(5); open(%r, 'w').close()" % (
+            started, late)
+        with open(os.path.join(package, "__main__.py"), "w", encoding="utf-8") as handle:
+            handle.write("import subprocess, sys\n"
+                         "subprocess.run([sys.executable, '-c', %r])\n" % child)
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(os.path.dirname(package))  # python -m looks in the current folder first
+        self.server._start([], out, "export")
+        os.chdir(here)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and not os.path.exists(started):
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(started))
+        stopped = tool(self.server, "stop_sweep", {"out": out})["structuredContent"]
+        self.assertFalse(stopped["process"]["running"])
+        assert_all_ended(self, self.server, out)
+        time.sleep(5)
+        self.assertFalse(os.path.exists(late))
+        self.assertIsNone(other.poll())
 
 
 class LiveExportToolTest(Scratch):

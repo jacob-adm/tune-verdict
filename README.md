@@ -34,12 +34,12 @@ supported.
 
 ## Requirements
 
-- Python 3.11 or later, on macOS or Linux.
+- Python 3.11 or later, on macOS, Linux or Windows.
 - The verdict, `check`, `plan` and `compare` use only the standard library. `template` also needs
   llama.cpp's `llama-server`.
 - To train and export: the MLX engine on Apple Silicon, or the PyTorch engine. CI trains a real
-  model with PyTorch on Linux on the CPU on every change and once a week. CUDA and the Apple GPU
-  have not been tested. The MLX engine has been tested on an M4 Pro, not in CI. Each extra
+  model with PyTorch on Linux and Windows on the CPU on every change and once a week. CUDA and the
+  Apple GPU have not been tested. The MLX engine has been tested on an M4 Pro, not in CI. Each extra
   installs a library from the version tested up to, but not including, its next release series
   that may change its interface: mlx-lm 0.32.2 to 0.33, mlx 0.32.5 to 0.34, PyTorch 2.16 to 3,
   Transformers 5.27 to 6, PEFT 0.22 to 0.23, TRL 1.20 to 2 and Datasets 5.2 to 6.
@@ -57,6 +57,8 @@ python3 -m pip install git+https://github.com/jacob-adm/tune-verdict
 python3 -m pip install "tune-verdict[mlx] @ git+https://github.com/jacob-adm/tune-verdict"   # with the MLX engine
 python3 -m pip install "tune-verdict[torch] @ git+https://github.com/jacob-adm/tune-verdict" # with the PyTorch engine
 ```
+
+On Windows, activate with `.venv\Scripts\activate` and write `python` for `python3`.
 
 From a clone, as in [Quick start](#quick-start). On a Linux machine without a GPU, install
 PyTorch's CPU build first, which is much smaller:

@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, windows-2022]
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -57,7 +57,11 @@ jobs:
   # Trains, scores, exports and sweeps a real model with the PyTorch engine on the CPU, so the
   # live tests that skip everywhere else run on every change and every week.
   live-torch:
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       MODEL_REVISION: 12fd25f77366fa6b3b4b768ec3050bf629380bac
@@ -86,6 +90,7 @@ jobs:
           done
           echo "$MODEL_SHA256  $dir/model.safetensors" | sha256sum -c -
       - name: Install the PyTorch engine (CPU build)
+        shell: bash
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install ".[torch]" tensorboard setuptools
