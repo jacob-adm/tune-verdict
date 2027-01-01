@@ -93,7 +93,7 @@ class WorkflowsTest(unittest.TestCase):
 
     def test_pull_requests_run_the_pinned_suite_gate(self):
         gate = self.read("workflows", "suite-gate.yml")
-        self.assertRegex(gate, r"uses: jacob-adm/suite-gate@[0-9a-f]{40} # v0\.9\.0\n")
+        self.assertRegex(gate, r"uses: jacob-adm/suite-gate@[0-9a-f]{40} # v0\.15\.0\n")
         self.assertIn("rules: .github/suite-gate-rules.json", gate)
         self.assertEqual(json.loads(self.read("suite-gate-rules.json"))["format"], "gate-rules/1")
 
